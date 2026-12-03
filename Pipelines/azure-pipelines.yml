@@ -61,6 +61,7 @@ stages:
       projectNameAngularApp: $(projectNameAngularApp)
       projectNamePrefix: $(projectNamePrefix)
       runAngularTests: true
+      auditNpmSignatures: true
       useSlnx: true
       dbContextNames:
       - $(dbContextName)
