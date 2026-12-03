@@ -22,7 +22,7 @@ Start the API by setting `Enigmatry.Entry.Blueprint.Api` as start up project and
 
 ### 2. Installing the App's packages
 
-Execute `npm i` to install all npm packages (repeat this step if some of the packages is updated/added/removed). The `.npmrc` blocks dependency install scripts and skips package versions published less than a day ago.
+Execute `npm i` to install all npm packages (repeat this step if some of the packages is updated/added/removed). The `.npmrc` blocks dependency install scripts, and when packages are added or updated it skips versions published less than a day ago (Node 24.19 or later).
 
 ### 3. Starting the App
 
