@@ -1,6 +1,6 @@
 using JetBrains.Annotations;
 
-namespace Enigmatry.Entry.Blueprint.Core.Logging;
+namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 
 /// <summary>
 /// One row of the <c>SecurityAudit_CL</c> table. Property names are the column names.

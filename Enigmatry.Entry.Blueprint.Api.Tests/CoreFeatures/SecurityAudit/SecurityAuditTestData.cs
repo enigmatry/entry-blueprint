@@ -1,5 +1,4 @@
 using System.Diagnostics.Metrics;
-using Enigmatry.Entry.Blueprint.Core.Logging;
 using Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 using Microsoft.Extensions.DependencyInjection;
 

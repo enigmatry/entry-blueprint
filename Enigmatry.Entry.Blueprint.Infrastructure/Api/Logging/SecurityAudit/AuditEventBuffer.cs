@@ -1,5 +1,4 @@
 using System.Threading.Channels;
-using Enigmatry.Entry.Blueprint.Core.Logging;
 
 namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 
@@ -35,7 +34,7 @@ public sealed class AuditEventBuffer
         {
             return;
         }
-        _metrics.RecordDropped();
+        _metrics.RecordDropped(1);
     }
 
     public void Complete() => _channel.Writer.TryComplete();

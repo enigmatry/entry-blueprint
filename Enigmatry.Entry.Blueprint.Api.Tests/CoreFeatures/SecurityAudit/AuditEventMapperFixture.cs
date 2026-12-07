@@ -1,5 +1,4 @@
 using Enigmatry.Entry.Blueprint.ApplicationServices.Auditing;
-using Enigmatry.Entry.Blueprint.Core.Logging;
 using Enigmatry.Entry.Blueprint.Domain.Products.DomainEvents;
 using Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 using Enigmatry.Entry.Blueprint.Infrastructure.Authorization;

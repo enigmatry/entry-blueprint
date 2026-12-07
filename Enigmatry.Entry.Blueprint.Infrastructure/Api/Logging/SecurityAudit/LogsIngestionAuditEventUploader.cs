@@ -1,6 +1,5 @@
 using Azure.Identity;
 using Azure.Monitor.Ingestion;
-using Enigmatry.Entry.Blueprint.Core.Logging;
 
 namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 

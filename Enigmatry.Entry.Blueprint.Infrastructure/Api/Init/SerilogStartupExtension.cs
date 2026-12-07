@@ -31,8 +31,8 @@ public static class SerilogStartupExtension
 
     /// <summary>
     /// Configures the dedicated security/audit logger. Sinks and level overrides come from the
-    /// <c>SecuritySerilog</c> configuration section (an <c>AuditTo</c> file, so write failures throw), plus the
-    /// Logs Ingestion queue sink when it is configured; without either, security events are not persisted.
+    /// <c>SecuritySerilog</c> configuration section (e.g. a dedicated audit file per environment), plus the
+    /// Azure Monitor sink when ingestion is configured; without either, security events are not persisted.
     /// </summary>
     public static LoggerConfiguration AppConfigureSecuritySerilog(this LoggerConfiguration loggerConfiguration, IConfiguration configuration,
         ILogEventSink? auditEventSink = null)
@@ -42,7 +42,6 @@ public static class SerilogStartupExtension
             .ReadFrom.Configuration(configuration, new ConfigurationReaderOptions { SectionName = SecurityLogConfigurationSection });
         if (auditEventSink != null)
         {
-            // WriteTo, not AuditTo: the queue never throws, it counts what it drops.
             loggerConfiguration.WriteTo.Sink(auditEventSink);
         }
         return loggerConfiguration;

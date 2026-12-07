@@ -1,47 +1,43 @@
-using Enigmatry.Entry.Blueprint.Core.Logging;
+using System.Text.Json;
+using Azure;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 
 /// <summary>
-/// Uploads queued audit events in batches, retrying with exponential backoff (fail open), and emits a heartbeat
-/// event per instance so the workspace-side silence alert can tell a stopped app from a quiet one. On shutdown the
-/// queue is completed and drained until the host's shutdown timeout runs out.
+/// Uploads buffered audit events in batches. Transient failures are retried with exponential backoff; a batch that
+/// Azure Monitor rejects is dropped and counted, so it cannot block the batches behind it. On shutdown the buffer is
+/// completed and drained until the host's shutdown timeout runs out.
 /// </summary>
 public sealed class AuditEventUploadWorker(
     AuditEventBuffer buffer,
     IAuditEventUploader uploader,
-    AuditEventContext context,
     SecurityAuditOptions options,
     SecurityAuditMetrics metrics,
     TimeProvider timeProvider,
     ILogger<AuditEventUploadWorker> logger) : BackgroundService
 {
-    private readonly CancellationTokenSource _heartbeatStop = new();
     private readonly CancellationTokenSource _uploadAbort = new();
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var heartbeats = SendHeartbeatsAsync(_heartbeatStop.Token);
         try
         {
-            // Deliberately not stoppingToken: the loop ends when StopAsync completes the queue and it is empty.
+            // Deliberately not stoppingToken: the loop ends when StopAsync completes the buffer and it is empty.
             while (await buffer.Reader.WaitToReadAsync(_uploadAbort.Token))
             {
-                await UploadWithRetryAsync(ReadBatch(), _uploadAbort.Token);
+                await UploadAsync(ReadBatch(), _uploadAbort.Token);
             }
         }
         catch (OperationCanceledException) when (_uploadAbort.IsCancellationRequested)
         {
             logger.LogWarning("Shutdown timed out with {QueuedEvents} security audit events not uploaded.", buffer.Count);
         }
-        await heartbeats;
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
-        await _heartbeatStop.CancelAsync();
         buffer.Complete();
         await using var abortOnTimeout = cancellationToken.Register(_uploadAbort.Cancel);
         await base.StopAsync(cancellationToken);
@@ -49,7 +45,6 @@ public sealed class AuditEventUploadWorker(
 
     public override void Dispose()
     {
-        _heartbeatStop.Dispose();
         _uploadAbort.Dispose();
         base.Dispose();
     }
@@ -64,7 +59,7 @@ public sealed class AuditEventUploadWorker(
         return batch;
     }
 
-    private async Task UploadWithRetryAsync(List<AuditEvent> batch, CancellationToken cancellationToken)
+    private async Task UploadAsync(List<AuditEvent> batch, CancellationToken cancellationToken)
     {
         var delay = options.InitialRetryDelay;
         while (true)
@@ -73,6 +68,13 @@ public sealed class AuditEventUploadWorker(
             {
                 await uploader.UploadAsync(batch, cancellationToken);
                 metrics.RecordSent(batch.Count);
+                return;
+            }
+            catch (Exception exception) when (IsPermanent(exception))
+            {
+                metrics.RecordFailed(batch.Count);
+                metrics.RecordDropped(batch.Count);
+                logger.LogError(exception, "Azure Monitor rejected {BatchSize} security audit events; they are dropped.", batch.Count);
                 return;
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -85,27 +87,14 @@ public sealed class AuditEventUploadWorker(
         }
     }
 
-    private async Task SendHeartbeatsAsync(CancellationToken cancellationToken)
-    {
-        using var timer = new PeriodicTimer(options.HeartbeatInterval, timeProvider);
-        try
+    // A rejected payload fails the same way on every retry. 401/403 are retried: a new role assignment takes minutes
+    // to propagate, and a missing one shows up in audit.failed and the health check either way.
+    private static bool IsPermanent(Exception exception) =>
+        exception switch
         {
-            // Checked first: ExecuteAsync runs on the thread pool, so StopAsync may already have completed the buffer.
-            while (!cancellationToken.IsCancellationRequested)
-            {
-                buffer.Enqueue(context.Enrich(new AuditEvent
-                {
-                    TimeGenerated = timeProvider.GetUtcNow(),
-                    EventType = AuditEventTypes.Heartbeat,
-                    Action = AuditEventTypes.Heartbeat,
-                    Outcome = AuditOutcomes.Success
-                }));
-                await timer.WaitForNextTickAsync(cancellationToken);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Stopped by StopAsync.
-        }
-    }
+            AggregateException { InnerExceptions.Count: > 0 } aggregate => aggregate.InnerExceptions.All(IsPermanent),
+            RequestFailedException { Status: >= 400 and < 500 and not (401 or 403 or 408 or 429) } => true,
+            JsonException or NotSupportedException => true,
+            _ => false
+        };
 }

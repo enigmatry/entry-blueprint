@@ -18,12 +18,11 @@ public sealed class SecurityAuditOptions
     public string? DcrImmutableId { get; set; }
     public int QueueCapacity { get; set; } = 10_000;
     public TimeSpan EnqueueTimeout { get; set; } = TimeSpan.FromMilliseconds(100);
-    public TimeSpan HeartbeatInterval { get; set; } = TimeSpan.FromMinutes(5);
     public TimeSpan InitialRetryDelay { get; set; } = TimeSpan.FromSeconds(1);
 
     public int DegradedQueueDepth => QueueCapacity * 4 / 5;
 
-    // Unreplaced Web Deploy tokens are not absolute URIs, so a deployment without the parameters falls back to the file.
+    // Unreplaced Web Deploy tokens are not absolute URIs, so a deployment without the parameters writes the file only.
     public bool IsIngestionEnabled =>
         Uri.TryCreate(IngestionEndpoint, UriKind.Absolute, out _) && !String.IsNullOrWhiteSpace(DcrImmutableId);
 }

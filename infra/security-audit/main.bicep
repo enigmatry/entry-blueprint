@@ -1,6 +1,6 @@
-// Security audit log: a security-owned Log Analytics workspace with the SecurityAudit_CL table, the data collection
-// rule the apps upload to, a WORM export and the alert rules. Deploy it into a resource group owned by the security
-// team, outside the reach of the app's CI/CD service principal. See Documentation/security-audit-logging.md.
+// Security audit log: a security-owned Log Analytics workspace with the SecurityAudit_CL table and the data
+// collection rule the apps upload to. Deploy it into a resource group owned by the security team, outside the reach
+// of the app's CI/CD service principal. See Documentation/security-audit-logging.md.
 
 targetScope = 'resourceGroup'
 
@@ -23,18 +23,8 @@ param interactiveRetentionInDays int = 90
 @maxValue(4383)
 param totalRetentionInDays int = 730
 
-@minValue(1)
-param wormRetentionInDays int = 730
-
-@description('Locks the WORM policy. Irreversible: the storage account cannot be deleted before every blob has expired. Keep false outside production.')
-param lockImmutabilityPolicy bool = false
-
-param alertEmailAddresses array = []
-
-@description('Optional Application Insights resource id of the apps, for the audit.failed and audit.dropped alert.')
-param appInsightsResourceId string = ''
-
 var tableName = 'SecurityAudit_CL'
+// Must match SecurityAuditOptions.StreamName.
 var streamName = 'Custom-SecurityAudit'
 
 var columns = [
@@ -140,173 +130,6 @@ resource readerAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' =
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleIds.logAnalyticsReader)
     principalId: readerGroupObjectId
     principalType: 'Group'
-  }
-}
-
-// Account-level (version-level) WORM, so it also covers the am-* container that the data export creates itself.
-resource exportStorage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
-  name: take(toLower(replace('${namePrefix}audit${uniqueString(resourceGroup().id)}', '-', '')), 24)
-  location: location
-  kind: 'StorageV2'
-  sku: { name: 'Standard_GRS' }
-  properties: {
-    minimumTlsVersion: 'TLS1_2'
-    allowBlobPublicAccess: false
-    allowSharedKeyAccess: false
-    supportsHttpsTrafficOnly: true
-    immutableStorageWithVersioning: {
-      enabled: true
-      immutabilityPolicy: {
-        immutabilityPeriodSinceCreationInDays: wormRetentionInDays
-        state: lockImmutabilityPolicy ? 'Locked' : 'Unlocked'
-        // Data export appends to hourly blobs.
-        allowProtectedAppendWrites: true
-      }
-    }
-  }
-}
-
-resource exportBlobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
-  parent: exportStorage
-  name: 'default'
-  properties: {
-    isVersioningEnabled: true
-  }
-}
-
-resource exportStorageLock 'Microsoft.Authorization/locks@2020-05-01' = {
-  name: 'security-audit-export-cannot-delete'
-  scope: exportStorage
-  properties: {
-    level: 'CanNotDelete'
-    notes: 'WORM copy of the security audit log.'
-  }
-}
-
-resource dataExport 'Microsoft.OperationalInsights/workspaces/dataExports@2020-08-01' = {
-  parent: workspace
-  name: 'security-audit-worm'
-  properties: {
-    destination: { resourceId: exportStorage.id }
-    tableNames: [ tableName ]
-    enable: true
-  }
-  dependsOn: [ table, exportBlobService ]
-}
-
-resource actionGroup 'Microsoft.Insights/actionGroups@2023-01-01' = {
-  name: '${namePrefix}-security-audit-ag'
-  location: 'global'
-  properties: {
-    groupShortName: 'secaudit'
-    enabled: true
-    emailReceivers: [for (address, index) in alertEmailAddresses: {
-      name: 'security-${index}'
-      emailAddress: address
-      useCommonAlertSchema: true
-    }]
-  }
-}
-
-// Starting points; tune the thresholds after a baseline period.
-var workspaceAlerts = [
-  {
-    name: 'failed-login-burst-per-ip'
-    description: 'More than 10 failed logins from one source IP in 5 minutes.'
-    severity: 2
-    window: 'PT5M'
-    operator: 'GreaterThan'
-    threshold: 0
-    query: '${tableName} | where Action == "Login" and Outcome == "Failure" | summarize Failures = count() by SourceIp, bin(TimeGenerated, 5m) | where Failures > 10'
-  }
-  {
-    name: 'failed-login-burst-per-account'
-    description: 'More than 5 failed logins for one account in 5 minutes.'
-    severity: 2
-    window: 'PT5M'
-    operator: 'GreaterThan'
-    threshold: 0
-    query: '${tableName} | where Action == "Login" and Outcome == "Failure" | summarize Failures = count(), Ips = dcount(SourceIp) by ActorId, bin(TimeGenerated, 5m) | where Failures > 5'
-  }
-  {
-    name: 'access-denied-spike-per-principal'
-    description: 'More than 20 denied requests for one principal in 5 minutes.'
-    severity: 3
-    window: 'PT5M'
-    operator: 'GreaterThan'
-    threshold: 0
-    query: '${tableName} | where EventType == "Authorization" and Outcome == "Failure" | summarize Denied = count() by ActorId, bin(TimeGenerated, 5m) | where Denied > 20'
-  }
-  {
-    name: 'audit-silence'
-    description: 'No heartbeat in the audit table for 15 minutes: the apps stopped reporting.'
-    severity: 1
-    window: 'PT15M'
-    operator: 'LessThan'
-    threshold: 1
-    query: '${tableName} | where EventType == "Heartbeat"'
-  }
-]
-
-resource workspaceAlertRules 'Microsoft.Insights/scheduledQueryRules@2023-12-01' = [for alert in workspaceAlerts: {
-  name: '${namePrefix}-security-audit-${alert.name}'
-  location: location
-  properties: {
-    description: alert.description
-    severity: alert.severity
-    enabled: true
-    scopes: [ workspace.id ]
-    evaluationFrequency: 'PT5M'
-    windowSize: alert.window
-    criteria: {
-      allOf: [
-        {
-          query: alert.query
-          timeAggregation: 'Count'
-          operator: alert.operator
-          threshold: alert.threshold
-          failingPeriods: {
-            numberOfEvaluationPeriods: 1
-            minFailingPeriodsToAlert: 1
-          }
-        }
-      ]
-    }
-    actions: {
-      actionGroups: [ actionGroup.id ]
-    }
-  }
-  dependsOn: [ table ]
-}]
-
-resource pipelineAlertRule 'Microsoft.Insights/scheduledQueryRules@2023-12-01' = if (!empty(appInsightsResourceId)) {
-  name: '${namePrefix}-security-audit-pipeline-failures'
-  location: location
-  properties: {
-    description: 'The apps report failed uploads or dropped audit events (audit.failed / audit.dropped).'
-    severity: 2
-    enabled: true
-    scopes: [ appInsightsResourceId ]
-    evaluationFrequency: 'PT5M'
-    windowSize: 'PT5M'
-    criteria: {
-      allOf: [
-        {
-          query: 'customMetrics | where name in ("audit.failed", "audit.dropped") | summarize Total = sum(valueSum)'
-          timeAggregation: 'Total'
-          metricMeasureColumn: 'Total'
-          operator: 'GreaterThan'
-          threshold: 0
-          failingPeriods: {
-            numberOfEvaluationPeriods: 1
-            minFailingPeriodsToAlert: 1
-          }
-        }
-      ]
-    }
-    actions: {
-      actionGroups: [ actionGroup.id ]
-    }
   }
 }
 

@@ -21,7 +21,7 @@ public sealed class SecurityAuditMetrics
         _meter = meterFactory.Create(MeterName);
         _sent = _meter.CreateCounter<long>("audit.sent", "{event}", "Audit events stored in the audit table.");
         _failed = _meter.CreateCounter<long>("audit.failed", "{event}", "Audit events in a failed upload attempt.");
-        _dropped = _meter.CreateCounter<long>("audit.dropped", "{event}", "Audit events dropped because the queue was full.");
+        _dropped = _meter.CreateCounter<long>("audit.dropped", "{event}", "Audit events dropped because the buffer was full or Azure Monitor rejected them.");
     }
 
     public bool LastUploadFailed => _lastUploadFailed;
@@ -38,7 +38,7 @@ public sealed class SecurityAuditMetrics
         _lastUploadFailed = true;
     }
 
-    public void RecordDropped() => _dropped.Add(1);
+    public void RecordDropped(int count) => _dropped.Add(count);
 
     public void ObserveQueueDepth(Func<int> queueDepth) =>
         _meter.CreateObservableGauge("audit.queue_depth", queueDepth, "{event}", "Audit events waiting for upload.");
