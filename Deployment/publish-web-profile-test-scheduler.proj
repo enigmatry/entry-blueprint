@@ -11,6 +11,13 @@
     <ParameterValue Include="Rolling Log Security File Path">
       <Value>D:/home/LogFiles/scheduler/enigmatry-entry-blueprint-scheduler-security-.log</Value>
     </ParameterValue>
+    <!-- Outputs of infra/security-audit once it is deployed for the test environment; empty writes the audit file only -->
+    <ParameterValue Include="Security Audit Ingestion Endpoint">
+      <Value></Value>
+    </ParameterValue>
+    <ParameterValue Include="Security Audit DCR Immutable Id">
+      <Value></Value>
+    </ParameterValue>
     <ParameterValue Include="Clean Old Products Job Cron Expression"><!-- https://www.freeformatter.com/cron-expression-generator-quartz.html -->
       <Value>0 0 16 ? * * *</Value><!-- 4PM every day -->
     </ParameterValue>

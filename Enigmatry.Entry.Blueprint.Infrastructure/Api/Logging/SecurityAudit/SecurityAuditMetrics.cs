@@ -1,0 +1,34 @@
+using System.Diagnostics.Metrics;
+
+namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
+
+/// <summary>
+/// Operational telemetry of the audit pipeline. It goes through the normal OpenTelemetry pipeline, never into the
+/// audit table, so the alerts on it still work when ingestion is down.
+/// </summary>
+public sealed class SecurityAuditMetrics
+{
+    public const string MeterName = "Enigmatry.Entry.Blueprint.SecurityAudit";
+
+    private readonly Meter _meter;
+    private readonly Counter<long> _sent;
+    private readonly Counter<long> _failed;
+    private readonly Counter<long> _dropped;
+
+    public SecurityAuditMetrics(IMeterFactory meterFactory)
+    {
+        _meter = meterFactory.Create(MeterName);
+        _sent = _meter.CreateCounter<long>("audit.sent", "{event}", "Audit events stored in the audit table.");
+        _failed = _meter.CreateCounter<long>("audit.failed", "{event}", "Audit events in a failed upload attempt.");
+        _dropped = _meter.CreateCounter<long>("audit.dropped", "{event}", "Audit events dropped because the queue was full.");
+    }
+
+    public void RecordSent(int count) => _sent.Add(count);
+
+    public void RecordFailed(int count) => _failed.Add(count);
+
+    public void RecordDropped() => _dropped.Add(1);
+
+    public void ObserveQueueDepth(Func<int> queueDepth) =>
+        _meter.CreateObservableGauge("audit.queue_depth", queueDepth, "{event}", "Audit events waiting for upload.");
+}

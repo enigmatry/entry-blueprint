@@ -2,6 +2,7 @@ using System.Reflection;
 using Enigmatry.Entry.AspNetCore.OpenTelemetry;
 using Microsoft.Extensions.Configuration;
 using Serilog;
+using Serilog.Core;
 using Serilog.Settings.Configuration;
 
 namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Init;
@@ -29,14 +30,23 @@ public static class SerilogStartupExtension
     }
 
     /// <summary>
-    /// Configures the dedicated security/audit logger. Sinks and level overrides come entirely from the
-    /// <c>SecuritySerilog</c> configuration section (e.g. a dedicated audit file per environment); where
-    /// that section is absent the logger has no sinks and security events are not persisted.
+    /// Configures the dedicated security/audit logger. Sinks and level overrides come from the
+    /// <c>SecuritySerilog</c> configuration section (an <c>AuditTo</c> file, so write failures throw), plus the
+    /// Logs Ingestion queue sink when it is configured; without either, security events are not persisted.
     /// </summary>
-    public static LoggerConfiguration AppConfigureSecuritySerilog(this LoggerConfiguration loggerConfiguration, IConfiguration configuration) =>
+    public static LoggerConfiguration AppConfigureSecuritySerilog(this LoggerConfiguration loggerConfiguration, IConfiguration configuration,
+        ILogEventSink? auditEventSink = null)
+    {
         loggerConfiguration
             .ApplyCommonEnrichers()
             .ReadFrom.Configuration(configuration, new ConfigurationReaderOptions { SectionName = SecurityLogConfigurationSection });
+        if (auditEventSink != null)
+        {
+            // WriteTo, not AuditTo: the queue never throws, it counts what it drops.
+            loggerConfiguration.WriteTo.Sink(auditEventSink);
+        }
+        return loggerConfiguration;
+    }
 
     private static LoggerConfiguration ApplyCommonEnrichers(this LoggerConfiguration loggerConfiguration) =>
         loggerConfiguration

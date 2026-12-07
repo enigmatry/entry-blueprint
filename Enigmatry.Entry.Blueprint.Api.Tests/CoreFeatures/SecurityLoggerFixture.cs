@@ -29,9 +29,11 @@ public class SecurityLoggerFixture
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 { "SecuritySerilog:MinimumLevel:Default", "Debug" },
-                { "SecuritySerilog:WriteTo:0:Name", "File" },
-                { "SecuritySerilog:WriteTo:0:Args:path", _logFilePath },
-                { "SecuritySerilog:WriteTo:0:Args:outputTemplate", "[{Level}] [{SourceContext}] {Message}{NewLine}" }
+                { "SecuritySerilog:AuditTo:0:Name", "File" },
+                { "SecuritySerilog:AuditTo:0:Args:path", _logFilePath },
+                { "SecuritySerilog:AuditTo:0:Args:retainedFileCountLimit", null },
+                { "SecuritySerilog:AuditTo:0:Args:retainedFileTimeLimit", "90.00:00:00" },
+                { "SecuritySerilog:AuditTo:0:Args:outputTemplate", "[{Level}] [{SourceContext}] {Message}{NewLine}" }
             })
             .Build();
 
