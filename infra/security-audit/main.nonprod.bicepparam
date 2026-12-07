@@ -10,4 +10,3 @@ param interactiveRetentionInDays = 30
 param totalRetentionInDays = 90
 param wormRetentionInDays = 30
 param lockImmutabilityPolicy = false
-param alertEmailAddresses = []

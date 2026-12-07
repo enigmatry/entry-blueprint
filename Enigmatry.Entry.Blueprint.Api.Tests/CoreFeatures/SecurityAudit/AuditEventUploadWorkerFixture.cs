@@ -20,7 +20,7 @@ public class AuditEventUploadWorkerFixture
     private ConcurrentQueue<AuditEvent> _uploaded = null!;
     private IAuditEventUploader _uploader = null!;
     private AuditEventBuffer _buffer = null!;
-    private SecurityAuditUploadStatus _uploadStatus = null!;
+    private SecurityAuditMetrics _metrics = null!;
 
     [SetUp]
     public void SetUp()
@@ -36,7 +36,7 @@ public class AuditEventUploadWorkerFixture
                 }
             });
         _buffer = new AuditEventBuffer(_options, SecurityAuditTestData.CreateMetrics());
-        _uploadStatus = new SecurityAuditUploadStatus();
+        _metrics = SecurityAuditTestData.CreateMetrics();
     }
 
     [Test]
@@ -73,13 +73,13 @@ public class AuditEventUploadWorkerFixture
         await RunWorkerAsync();
 
         _uploaded.Select(e => e.EventId).ShouldContain(queued.EventId);
-        _uploadStatus.LastUploadFailed.ShouldBeFalse();
+        _metrics.LastUploadFailed.ShouldBeFalse();
     }
 
     private async Task RunWorkerAsync(Func<Task>? whileRunning = null)
     {
         using var worker = new AuditEventUploadWorker(_buffer, _uploader, new AuditEventContext(new HttpContextAccessor()),
-            _options, SecurityAuditTestData.CreateMetrics(), _uploadStatus, TimeProvider.System,
+            _options, _metrics, TimeProvider.System,
             NullLogger<AuditEventUploadWorker>.Instance);
         await worker.StartAsync(CancellationToken.None);
         if (whileRunning != null)

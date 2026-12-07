@@ -7,10 +7,6 @@ using MediatR;
 
 namespace Enigmatry.Entry.Blueprint.ApplicationServices.Auditing;
 
-/// <summary>
-/// Domain events are published inside the command's transaction before it commits, so when the fail-closed write
-/// of a privileged event throws, the command fails and its changes roll back.
-/// </summary>
 [UsedImplicitly]
 public class AuditableDomainEventNotificationHandler<T>(
     ISecurityLogger<AuditableDomainEventNotificationHandler<T>> logger,

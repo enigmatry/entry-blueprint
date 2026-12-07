@@ -10,12 +10,12 @@ namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 public sealed class AuditEventBuffer
 {
     private readonly Channel<AuditEvent> _channel;
-    private readonly SecurityAuditOptions _options;
+    private readonly TimeSpan _enqueueTimeout;
     private readonly SecurityAuditMetrics _metrics;
 
     public AuditEventBuffer(SecurityAuditOptions options, SecurityAuditMetrics metrics)
     {
-        _options = options;
+        _enqueueTimeout = options.EnqueueTimeout;
         _metrics = metrics;
         _channel = Channel.CreateBounded<AuditEvent>(new BoundedChannelOptions(options.QueueCapacity)
         {
@@ -42,22 +42,16 @@ public sealed class AuditEventBuffer
 
     private bool TryWriteWithinTimeout(AuditEvent auditEvent)
     {
-        using var timeout = new CancellationTokenSource(_options.EnqueueTimeout);
+        using var timeout = new CancellationTokenSource(_enqueueTimeout);
         try
         {
             // Serilog sinks are synchronous; the wait is bounded by EnqueueTimeout.
-            while (_channel.Writer.WaitToWriteAsync(timeout.Token).AsTask().GetAwaiter().GetResult())
-            {
-                if (_channel.Writer.TryWrite(auditEvent))
-                {
-                    return true;
-                }
-            }
+            _channel.Writer.WriteAsync(auditEvent, timeout.Token).AsTask().GetAwaiter().GetResult();
+            return true;
         }
-        catch (OperationCanceledException)
+        catch (Exception exception) when (exception is OperationCanceledException or ChannelClosedException)
         {
-            // The queue stayed full for the whole timeout.
+            return false;
         }
-        return false;
     }
 }

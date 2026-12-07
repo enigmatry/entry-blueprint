@@ -14,6 +14,7 @@ public sealed class SecurityAuditMetrics
     private readonly Counter<long> _sent;
     private readonly Counter<long> _failed;
     private readonly Counter<long> _dropped;
+    private volatile bool _lastUploadFailed;
 
     public SecurityAuditMetrics(IMeterFactory meterFactory)
     {
@@ -23,9 +24,19 @@ public sealed class SecurityAuditMetrics
         _dropped = _meter.CreateCounter<long>("audit.dropped", "{event}", "Audit events dropped because the queue was full.");
     }
 
-    public void RecordSent(int count) => _sent.Add(count);
+    public bool LastUploadFailed => _lastUploadFailed;
 
-    public void RecordFailed(int count) => _failed.Add(count);
+    public void RecordSent(int count)
+    {
+        _sent.Add(count);
+        _lastUploadFailed = false;
+    }
+
+    public void RecordFailed(int count)
+    {
+        _failed.Add(count);
+        _lastUploadFailed = true;
+    }
 
     public void RecordDropped() => _dropped.Add(1);
 

@@ -5,6 +5,7 @@ using Enigmatry.Entry.Blueprint.Infrastructure.Api.Security;
 using Enigmatry.Entry.Blueprint.Infrastructure.Authorization;
 using Enigmatry.Entry.Blueprint.Infrastructure.Identity;
 using Serilog.Events;
+using Serilog.Parsing;
 
 namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 
@@ -27,10 +28,6 @@ public sealed class AuditEventMapper(AuditEventContext context)
         (nameof(AuditableDomainEventNotificationHandler<>), AuditEventTypes.DataChange)
     ];
 
-    // Enrichers add these for the file output; they carry no audit information or duplicate a column.
-    private static readonly HashSet<string> ExcludedProperties =
-        [SourceContextProperty, EventNameProperty, "ThreadId", "ProcessId", "MachineName", "AppVersion", "OperationId"];
-
     public AuditEvent Map(LogEvent logEvent)
     {
         var sourceContext = GetScalar(logEvent, SourceContextProperty);
@@ -41,9 +38,13 @@ public sealed class AuditEventMapper(AuditEventContext context)
             ["Level"] = logEvent.Level.ToString(),
             [SourceContextProperty] = sourceContext
         };
-        foreach (var (name, value) in logEvent.Properties.Where(p => !ExcludedProperties.Contains(p.Key)))
+        // Template properties only: enricher and log-context properties are file output or duplicate a column.
+        foreach (var token in logEvent.MessageTemplate.Tokens)
         {
-            details[name] = ToPlainValue(value);
+            if (token is PropertyToken { PropertyName: var name } && logEvent.Properties.TryGetValue(name, out var value))
+            {
+                details[name] = ToPlainValue(value);
+            }
         }
         if (logEvent.Exception is { } exception)
         {
@@ -62,11 +63,20 @@ public sealed class AuditEventMapper(AuditEventContext context)
         });
     }
 
-    private static string GetEventType(string? sourceContext) =>
-        EventTypesBySource
-            .Where(e => sourceContext?.Contains(e.SourceContextFragment, StringComparison.Ordinal) == true)
-            .Select(e => e.EventType)
-            .FirstOrDefault(AuditEventTypes.Security);
+    private static string GetEventType(string? sourceContext)
+    {
+        if (sourceContext != null)
+        {
+            foreach (var (fragment, eventType) in EventTypesBySource)
+            {
+                if (sourceContext.Contains(fragment, StringComparison.Ordinal))
+                {
+                    return eventType;
+                }
+            }
+        }
+        return AuditEventTypes.Security;
+    }
 
     private static string GetShortName(string? sourceContext)
     {
@@ -74,8 +84,13 @@ public sealed class AuditEventMapper(AuditEventContext context)
         {
             return AuditEventTypes.Security;
         }
-        var withoutGenericArguments = sourceContext.Split('`')[0];
-        return withoutGenericArguments.Split('.')[^1];
+        var name = sourceContext.AsSpan();
+        var genericMarker = name.IndexOf('`');
+        if (genericMarker >= 0)
+        {
+            name = name[..genericMarker];
+        }
+        return name[(name.LastIndexOf('.') + 1)..].ToString();
     }
 
     private static string? GetScalar(LogEvent logEvent, string propertyName) =>

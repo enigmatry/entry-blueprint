@@ -46,7 +46,6 @@ public class AuditEventMapperFixture
         auditEvent.EventType.ShouldBe(AuditEventTypes.DataChange);
         auditEvent.Action.ShouldBe("ProductCreated");
         auditEvent.Outcome.ShouldBe(AuditOutcomes.Success);
-        auditEvent.Details.ShouldNotContainKey("EventName");
     }
 
     private static LogEvent CaptureLogEvent<TSource>(Action<ILogger> write)

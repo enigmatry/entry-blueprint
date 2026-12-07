@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Claims;
 using Enigmatry.Entry.Blueprint.Core.Logging;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Identity.Web;
 
 namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 
@@ -12,8 +13,6 @@ namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 /// </summary>
 public sealed class AuditEventContext(IHttpContextAccessor httpContextAccessor)
 {
-    private const string ObjectIdClaimType = "http://schemas.microsoft.com/identity/claims/objectidentifier";
-
     private static readonly string AppInstance =
         Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID") ?? Environment.MachineName;
 
@@ -35,7 +34,7 @@ public sealed class AuditEventContext(IHttpContextAccessor httpContextAccessor)
     }
 
     private static string? GetActorId(ClaimsPrincipal user) =>
-        user.FindFirstValue(ObjectIdClaimType) ?? user.FindFirstValue("oid") ?? user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.Identity?.Name;
+        user.GetObjectId() ?? user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.Identity?.Name;
 
     private static string GetActorType(HttpContext? httpContext, bool isAuthenticated) =>
         httpContext == null ? AuditActorTypes.Service

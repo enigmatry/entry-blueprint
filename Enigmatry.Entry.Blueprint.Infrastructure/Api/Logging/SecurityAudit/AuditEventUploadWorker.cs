@@ -15,7 +15,6 @@ public sealed class AuditEventUploadWorker(
     AuditEventContext context,
     SecurityAuditOptions options,
     SecurityAuditMetrics metrics,
-    SecurityAuditUploadStatus uploadStatus,
     TimeProvider timeProvider,
     ILogger<AuditEventUploadWorker> logger) : BackgroundService
 {
@@ -57,8 +56,8 @@ public sealed class AuditEventUploadWorker(
 
     private List<AuditEvent> ReadBatch()
     {
-        var batch = new List<AuditEvent>(options.BatchSize);
-        while (batch.Count < options.BatchSize && buffer.Reader.TryRead(out var auditEvent))
+        var batch = new List<AuditEvent>(SecurityAuditOptions.BatchSize);
+        while (batch.Count < SecurityAuditOptions.BatchSize && buffer.Reader.TryRead(out var auditEvent))
         {
             batch.Add(auditEvent);
         }
@@ -74,16 +73,14 @@ public sealed class AuditEventUploadWorker(
             {
                 await uploader.UploadAsync(batch, cancellationToken);
                 metrics.RecordSent(batch.Count);
-                uploadStatus.ReportSuccess();
                 return;
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 metrics.RecordFailed(batch.Count);
-                uploadStatus.ReportFailure();
                 logger.LogWarning(exception, "Uploading {BatchSize} security audit events failed, retrying in {RetryDelay}.", batch.Count, delay);
                 await Task.Delay(delay, timeProvider, cancellationToken);
-                delay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, options.MaxRetryDelay.Ticks));
+                delay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, SecurityAuditOptions.MaxRetryDelay.Ticks));
             }
         }
     }
@@ -101,8 +98,7 @@ public sealed class AuditEventUploadWorker(
                     TimeGenerated = timeProvider.GetUtcNow(),
                     EventType = AuditEventTypes.Heartbeat,
                     Action = AuditEventTypes.Heartbeat,
-                    Outcome = AuditOutcomes.Success,
-                    ActorType = AuditActorTypes.Service
+                    Outcome = AuditOutcomes.Success
                 }));
                 await timer.WaitForNextTickAsync(cancellationToken);
             }

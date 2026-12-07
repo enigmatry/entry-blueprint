@@ -31,7 +31,6 @@ public static class SecurityAuditServiceCollectionExtensions
         services.AddSingleton<AuditEventMapper>();
         services.AddSingleton<AuditEventBuffer>();
         services.AddSingleton<AuditEventBufferSink>();
-        services.AddSingleton<SecurityAuditUploadStatus>();
         services.AddSingleton<IAuditEventUploader, LogsIngestionAuditEventUploader>();
         services.AddSingleton<IAuditEventWriter, IngestionAuditEventWriter>();
         services.AddHostedService<AuditEventUploadWorker>();
