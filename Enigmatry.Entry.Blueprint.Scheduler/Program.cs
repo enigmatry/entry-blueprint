@@ -1,6 +1,7 @@
 ﻿using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using Enigmatry.Entry.Blueprint.Infrastructure.Api.Init;
+using Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 using Enigmatry.Entry.Blueprint.Infrastructure.Api.Startup;
 using Enigmatry.Entry.Blueprint.Infrastructure.Autofac.Modules;
 using Enigmatry.Entry.Blueprint.Infrastructure.Identity;
@@ -25,6 +26,7 @@ internal class Program
             .ConfigureServices((context, services) =>
             {
             services.AppAddMediatR(AssemblyFinder.SchedulerAssembly);
+            services.AppAddSecurityAudit(context.Configuration);
 
             using var factory = new SerilogLoggerFactory();
             services.AddEntryQuartz(context.Configuration, AssemblyFinder.SchedulerAssembly, factory.CreateLogger<Program>(),

@@ -7,6 +7,7 @@ using Enigmatry.Entry.Blueprint.Domain.Authorization;
 using Enigmatry.Entry.Blueprint.Infrastructure.Api.Csp;
 using Enigmatry.Entry.Blueprint.Infrastructure.Api.Init;
 using Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging;
+using Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 using Enigmatry.Entry.Blueprint.Infrastructure.Api.Security;
 using Enigmatry.Entry.Blueprint.Infrastructure.Api.Startup;
 using Enigmatry.Entry.Blueprint.Infrastructure.Autofac.Modules;
@@ -29,6 +30,7 @@ public static class ProgramExtensions
         services.AddScoped<NonceProvider>();
 
         services.AppAddSettings(configuration);
+        services.AppAddSecurityAudit(configuration);
         services.AppAddPolly();
         services.AddEntryHealthChecks(configuration)
             .AddDbContextCheck<AppDbContext>();

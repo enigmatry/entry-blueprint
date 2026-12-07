@@ -146,14 +146,6 @@
           "System.Memory.Data": "10.0.9"
         }
       },
-      "Azure.Identity": {
-        "type": "Transitive",
-        "resolved": "1.21.0",
-        "contentHash": "GeFv8sGwRKvDKwI2WFy8r0mhmlxEVZg24Sit2NogTjiSO8RVjllWM65OT6e1sKjOvG8V74y7hAbaELUUPjZQSw==",
-        "dependencies": {
-          "Azure.Core": "1.53.0"
-        }
-      },
       "Azure.Security.KeyVault.Certificates": {
         "type": "Transitive",
         "resolved": "4.6.0",
@@ -2039,6 +2031,8 @@
           "Autofac": "[9.3.4, )",
           "Autofac.Extensions.DependencyInjection": "[11.0.2, )",
           "Azure.Extensions.AspNetCore.Configuration.Secrets": "[1.5.2, )",
+          "Azure.Identity": "[1.21.0, )",
+          "Azure.Monitor.Ingestion": "[1.2.0, )",
           "Enigmatry.Entry.AspNetCore": "[11.0.0-preview.1, )",
           "Enigmatry.Entry.AspNetCore.Authorization": "[11.0.0-preview.1, )",
           "Enigmatry.Entry.Blueprint.ApplicationServices": "[1.0.0, )",
@@ -2091,6 +2085,24 @@
           "Azure.Core": "1.61.0",
           "Azure.Security.KeyVault.Secrets": "4.11.0",
           "Microsoft.Extensions.Configuration": "10.0.10"
+        }
+      },
+      "Azure.Identity": {
+        "type": "CentralTransitive",
+        "requested": "[1.21.0, )",
+        "resolved": "1.21.0",
+        "contentHash": "GeFv8sGwRKvDKwI2WFy8r0mhmlxEVZg24Sit2NogTjiSO8RVjllWM65OT6e1sKjOvG8V74y7hAbaELUUPjZQSw==",
+        "dependencies": {
+          "Azure.Core": "1.53.0"
+        }
+      },
+      "Azure.Monitor.Ingestion": {
+        "type": "CentralTransitive",
+        "requested": "[1.2.0, )",
+        "resolved": "1.2.0",
+        "contentHash": "+wSX2NhWoip9smhRcb4iiVB4H2I8MBQTogJfYaO5s1om0JxNN7aP5isNCkN9Q96P4HXYeDxOE9eC54qbk6haaA==",
+        "dependencies": {
+          "Azure.Core": "1.47.1"
         }
       },
       "Enigmatry.Entry.AspNetCore": {

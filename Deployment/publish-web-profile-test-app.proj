@@ -18,6 +18,13 @@
     <ParameterValue Include="Rolling Log Security File Path">
       <Value>D:/home/LogFiles/api/enigmatry-entry-blueprint-api-security-.log</Value>
     </ParameterValue>
+    <!-- Outputs of infra/security-audit once it is deployed for the test environment; empty writes the audit file only -->
+    <ParameterValue Include="Security Audit Ingestion Endpoint">
+      <Value></Value>
+    </ParameterValue>
+    <ParameterValue Include="Security Audit DCR Immutable Id">
+      <Value></Value>
+    </ParameterValue>
     <ParameterValue Include="Key Vault Name">
       <Value>enigmatry-entry-blueprint-test</Value>
     </ParameterValue>

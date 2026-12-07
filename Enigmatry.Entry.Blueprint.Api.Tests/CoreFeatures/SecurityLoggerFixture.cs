@@ -7,30 +7,34 @@ namespace Enigmatry.Entry.Blueprint.Api.Tests.CoreFeatures;
 [Category("unit")]
 public class SecurityLoggerFixture
 {
-    private string _logFilePath = null!;
+    private string _logFileName = null!;
+
+    private static string LogDirectory => TestContext.CurrentContext.WorkDirectory;
 
     [SetUp]
-    public void SetUp() =>
-        _logFilePath = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"security-{Guid.NewGuid():N}.log");
+    public void SetUp() => _logFileName = $"security-{Guid.NewGuid():N}-";
 
     [TearDown]
     public void TearDown()
     {
-        if (File.Exists(_logFilePath))
+        foreach (var file in WrittenLogFiles())
         {
-            File.Delete(_logFilePath);
+            File.Delete(file);
         }
     }
 
     [Test]
-    public async Task EventsAreWrittenToTheSinkFromTheSecuritySerilogSectionWithSourceContext()
+    public async Task EventsAreWrittenToTheDailyRollingSinkFromTheSecuritySerilogSectionWithSourceContext()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 { "SecuritySerilog:MinimumLevel:Default", "Debug" },
                 { "SecuritySerilog:WriteTo:0:Name", "File" },
-                { "SecuritySerilog:WriteTo:0:Args:path", _logFilePath },
+                { "SecuritySerilog:WriteTo:0:Args:path", Path.Combine(LogDirectory, $"{_logFileName}.log") },
+                { "SecuritySerilog:WriteTo:0:Args:rollingInterval", "Day" },
+                { "SecuritySerilog:WriteTo:0:Args:retainedFileCountLimit", null },
+                { "SecuritySerilog:WriteTo:0:Args:retainedFileTimeLimit", "90.00:00:00" },
                 { "SecuritySerilog:WriteTo:0:Args:outputTemplate", "[{Level}] [{SourceContext}] {Message}{NewLine}" }
             })
             .Build();
@@ -41,7 +45,9 @@ public class SecurityLoggerFixture
             logger.LogSecurityWarning("User {UserId} was denied access.", 42);
         }
 
-        var content = await File.ReadAllTextAsync(_logFilePath);
+        var logFile = WrittenLogFiles().ShouldHaveSingleItem();
+        Path.GetFileName(logFile).ShouldMatch($@"^{_logFileName}\d{{8}}\.log$");
+        var content = await File.ReadAllTextAsync(logFile);
         content.ShouldContain($"[Warning] [{typeof(SecurityLoggerFixture).FullName}] User 42 was denied access.");
     }
 
@@ -55,6 +61,8 @@ public class SecurityLoggerFixture
         var act = () => logger.LogSecurityInformation("Nothing is persisted.");
 
         act.ShouldNotThrow();
-        File.Exists(_logFilePath).ShouldBeFalse();
+        WrittenLogFiles().ShouldBeEmpty();
     }
+
+    private string[] WrittenLogFiles() => Directory.GetFiles(LogDirectory, $"{_logFileName}*");
 }

@@ -13,6 +13,9 @@ using OpenTelemetry.Trace;
 namespace Enigmatry.Entry.Blueprint.ServiceDefaults;
 public static class OpenTelemetryExtensions
 {
+    // The application's own meters, such as SecurityAuditMetrics; ServiceDefaults has no project references.
+    private const string ApplicationMeters = "Enigmatry.Entry.Blueprint.*";
+
     public static IHostApplicationBuilder ConfigureOpenTelemetry(this IHostApplicationBuilder builder)
     {
         builder.Logging.ConfigureOpenTelemetryLogging(builder.Configuration);
@@ -22,7 +25,8 @@ public static class OpenTelemetryExtensions
             {
                 metrics.AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
-                    .AddRuntimeInstrumentation();
+                    .AddRuntimeInstrumentation()
+                    .AddMeter(ApplicationMeters);
             })
             .WithTracing(tracing =>
             {
@@ -62,7 +66,9 @@ public static class OpenTelemetryExtensions
             {
                 if (IsAzureMonitorConfigured(configuration))
                 {
-                    metrics.AddAzureMonitorMetricExporter();
+                    metrics
+                        .AddMeter(ApplicationMeters)
+                        .AddAzureMonitorMetricExporter();
                 }
             });
 

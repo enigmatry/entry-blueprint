@@ -1,4 +1,5 @@
 using Enigmatry.Entry.Blueprint.Infrastructure.Api.Init;
+using Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 using Microsoft.Extensions.Configuration;
 using Serilog;
 
@@ -8,13 +9,12 @@ namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging;
 /// Standalone Serilog logger for security and audit events. It is deliberately independent of the
 /// Microsoft.Extensions.Logging / OpenTelemetry pipeline so that <c>ClearProviders()</c> in the Aspire
 /// ServiceDefaults cannot remove it and so that security events never get mixed into the application log.
+/// The <paramref name="auditEventSink"/> is registered only when Logs Ingestion is configured.
 /// </summary>
-public sealed class SecuritySerilogLogger : IDisposable
+public sealed class SecuritySerilogLogger(IConfiguration configuration, AuditEventBufferSink? auditEventSink = null) : IDisposable
 {
-    public ILogger Logger { get; }
-
-    public SecuritySerilogLogger(IConfiguration configuration) =>
-        Logger = new LoggerConfiguration().AppConfigureSecuritySerilog(configuration).CreateLogger();
+    public ILogger Logger { get; } =
+        new LoggerConfiguration().AppConfigureSecuritySerilog(configuration, auditEventSink).CreateLogger();
 
     public void Dispose() => (Logger as IDisposable)?.Dispose();
 }
