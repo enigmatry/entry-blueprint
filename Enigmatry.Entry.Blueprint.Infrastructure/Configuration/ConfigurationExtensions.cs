@@ -10,17 +10,6 @@ public static class ConfigurationExtensions
     public static KeyVaultSettings ReadKeyVaultSettings(this IConfiguration configuration) =>
         configuration.ReadSettingsSection<KeyVaultSettings>(KeyVaultSettings.SectionName);
 
-    // An empty token makes the health check endpoint anonymous.
-    public static void EnsureHealthChecksTokenIsSet(this IConfiguration configuration)
-    {
-        if (String.IsNullOrWhiteSpace(configuration.GetValue<string>("HealthChecks:RequiredToken")))
-        {
-            throw new InvalidOperationException(
-                "Configuration value 'HealthChecks:RequiredToken' is empty. " +
-                "Store the token in the environment's Key Vault as secret 'HealthChecks--RequiredToken'.");
-        }
-    }
-
     public static T ReadSettingsSection<T>(this IConfiguration configuration, string sectionName)
     {
         var sectionSettings = configuration.GetSection(sectionName).Get<T>();
