@@ -10,6 +10,7 @@ using Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging;
 using Enigmatry.Entry.Blueprint.Infrastructure.Api.Security;
 using Enigmatry.Entry.Blueprint.Infrastructure.Api.Startup;
 using Enigmatry.Entry.Blueprint.Infrastructure.Autofac.Modules;
+using Enigmatry.Entry.Blueprint.Infrastructure.Configuration;
 using Enigmatry.Entry.Blueprint.Infrastructure.Data;
 using Enigmatry.Entry.Blueprint.Infrastructure.Identity;
 using Enigmatry.Entry.Blueprint.Infrastructure.Init;
@@ -30,6 +31,7 @@ public static class ProgramExtensions
 
         services.AppAddSettings(configuration);
         services.AppAddPolly();
+        configuration.EnsureHealthChecksTokenIsSet();
         services.AddEntryHealthChecks(configuration)
             .AddDbContextCheck<AppDbContext>();
         services.AppAddMediatR(AssemblyFinder.ApiAssembly);
