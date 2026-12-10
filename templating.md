@@ -31,6 +31,8 @@ where VERSION should be replaced with the specific version you want to install, 
 | `--apiHttpPort`, `--apiHttpsPort` | Ports of the API in `launchSettings.json` (generated when omitted) |
 | `--appHostHttpPort`, `--appHostHttpsPort`, `--appHostOtlpHttpPort`, `--appHostOtlpHttpsPort`, `--appHostResourceHttpPort`, `--appHostResourceHttpsPort` | Ports of the Aspire AppHost in `launchSettings.json` (generated when omitted) |
 
+Each deployed environment needs its own health check token: add it as secret `HealthChecks--RequiredToken` to the environment's Key Vault and set `KeyVault:Enabled` to `true`. The API does not start without it.
+
 ## Uninstall the template (when installed from nupkg)
 ``dotnet new uninstall Enigmatry.Entry.Blueprint.Template``
 
