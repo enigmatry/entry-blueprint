@@ -13,11 +13,10 @@ public static class ConfigurationExtensions
     // An empty token makes the health check endpoint anonymous.
     public static void EnsureHealthChecksTokenIsSet(this IConfiguration configuration)
     {
-        if (configuration.GetValue<bool>("HealthChecks:TokenAuthorizationEnabled")
-            && String.IsNullOrWhiteSpace(configuration.GetValue<string>("HealthChecks:RequiredToken")))
+        if (String.IsNullOrWhiteSpace(configuration.GetValue<string>("HealthChecks:RequiredToken")))
         {
             throw new InvalidOperationException(
-                "Configuration value 'HealthChecks:RequiredToken' is empty while 'HealthChecks:TokenAuthorizationEnabled' is true. " +
+                "Configuration value 'HealthChecks:RequiredToken' is empty. " +
                 "Store the token in the environment's Key Vault as secret 'HealthChecks--RequiredToken'.");
         }
     }
