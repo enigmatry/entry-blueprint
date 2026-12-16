@@ -16,7 +16,7 @@
       <Value>D:/home/LogFiles/api/enigmatry-entry-blueprint-api-security-.log</Value>
     </ParameterValue>
     <ParameterValue Include="Key Vault Name">
-      <Value>enigmatry-entry-blueprint-test</Value>
+      <Value>enigmatry-eb-test</Value>
     </ParameterValue>
     <ParameterValue Include="Azure AD Instance">
       <Value>https://enigmatryexternaltest.ciamlogin.com</Value>

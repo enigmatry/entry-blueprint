@@ -7,7 +7,7 @@
   "ExtendedData": {
     "PublishEnvironmentProperties": {
       "KeyVaultName": [
-        "enigmatry-entry-blueprint-test"
+        "enigmatry-eb-test"
       ]
     }
   }

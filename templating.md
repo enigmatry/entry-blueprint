@@ -31,7 +31,7 @@ where VERSION should be replaced with the specific version you want to install, 
 | `--apiHttpPort`, `--apiHttpsPort` | Ports of the API in `launchSettings.json` (generated when omitted) |
 | `--appHostHttpPort`, `--appHostHttpsPort`, `--appHostOtlpHttpPort`, `--appHostOtlpHttpsPort`, `--appHostResourceHttpPort`, `--appHostResourceHttpsPort` | Ports of the Aspire AppHost in `launchSettings.json` (generated when omitted) |
 
-Each deployed environment needs its own health check token: add it as secret `HealthChecks--RequiredToken` to the environment's Key Vault, set the vault's name in the `Key Vault Name` parameter of the publish profile, and let the web app's identity read its secrets. `KeyVault:Enabled` is on by default outside Development, and the API does not start without the vault and the token.
+Each deployed environment needs its own health check token: add it as secret `HealthChecks--RequiredToken` to the environment's Key Vault, set the vault's name (at most 24 characters) in the `Key Vault Name` parameter of the publish profile, and let the web app's identity read its secrets. `KeyVault:Enabled` is on by default outside Development, and the API does not start without the vault and the token.
 
 ## Uninstall the template (when installed from nupkg)
 ``dotnet new uninstall Enigmatry.Entry.Blueprint.Template``
