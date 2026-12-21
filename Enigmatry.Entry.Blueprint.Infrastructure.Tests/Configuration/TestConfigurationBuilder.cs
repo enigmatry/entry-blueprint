@@ -39,7 +39,7 @@ public class TestConfigurationBuilder
             { "App:AzureAd:ClientId", "a8793ce9-86dc-4d7e-aa70-361a3c5a5150" },
             { "App:AzureAd:Domain", "enigmatryb2cdev.onmicrosoft.com" },
             { "App:AzureAd:SignUpSignInPolicyId", "B2C_1_sign_in" },
-            { "HealthChecks:TokenAuthorizationEnabled", "false" },
+            { "HealthChecks:RequiredToken", "test" },
             { "KeyVault:Enabled", "false" },
             { "SpaContentSecurityPolicyValue", "default-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'nonce-**PLACEHOLDER_NONCE_SERVER**'; style-src 'self' 'nonce-**PLACEHOLDER_NONCE_SERVER**'; img-src 'self' data:; connect-src 'self'" }
         };
