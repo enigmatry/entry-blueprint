@@ -33,8 +33,6 @@ public class SecurityLoggerFixture
                 { "SecuritySerilog:WriteTo:0:Name", "File" },
                 { "SecuritySerilog:WriteTo:0:Args:path", Path.Combine(LogDirectory, $"{_logFileName}.log") },
                 { "SecuritySerilog:WriteTo:0:Args:rollingInterval", "Day" },
-                { "SecuritySerilog:WriteTo:0:Args:retainedFileCountLimit", null },
-                { "SecuritySerilog:WriteTo:0:Args:retainedFileTimeLimit", "90.00:00:00" },
                 { "SecuritySerilog:WriteTo:0:Args:outputTemplate", "[{Level}] [{SourceContext}] {Message}{NewLine}" }
             })
             .Build();

@@ -31,7 +31,7 @@ public static class SerilogStartupExtension
 
     /// <summary>
     /// Configures the dedicated security/audit logger. Sinks and level overrides come from the
-    /// <c>SecuritySerilog</c> configuration section (e.g. a dedicated audit file per environment), plus the
+    /// <c>SecuritySerilog</c> configuration section (a local file in Development only), plus the
     /// Azure Monitor sink when ingestion is configured; without either, security events are not persisted.
     /// </summary>
     public static LoggerConfiguration AppConfigureSecuritySerilog(this LoggerConfiguration loggerConfiguration, IConfiguration configuration,

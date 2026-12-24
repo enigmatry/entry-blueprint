@@ -15,10 +15,7 @@
     <ParameterValue Include="Rolling Log File Path">
       <Value>D:/home/LogFiles/api/enigmatry-entry-blueprint-api-.log</Value>
     </ParameterValue>
-    <ParameterValue Include="Rolling Log Security File Path">
-      <Value>D:/home/LogFiles/api/enigmatry-entry-blueprint-api-security-.log</Value>
-    </ParameterValue>
-    <!-- Outputs of infra/security-audit once it is deployed for the test environment; empty writes the audit file only -->
+    <!-- Outputs of infra/security-audit once it is deployed for the test environment; while empty, security events are not stored -->
     <ParameterValue Include="Security Audit Ingestion Endpoint">
       <Value></Value>
     </ParameterValue>

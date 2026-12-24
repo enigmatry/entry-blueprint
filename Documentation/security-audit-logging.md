@@ -22,7 +22,7 @@ Api / Scheduler (managed identity)
    ▼
 DCR ──► SecurityAudit_CL  (security-owned Log Analytics workspace, explicit retention)
 
-SecuritySerilog file: secondary copy only, daily rolling, 90 days retention
+SecuritySerilog file: local development only
 ```
 
 Out of scope, as separate requirements: a WORM export of the table, and security-detection alert rules (failed-login bursts, 403 spikes, silence of the audit log).
@@ -47,7 +47,7 @@ az deployment group create \
   --parameters infra/security-audit/main.nonprod.bicepparam
 ```
 
-Its outputs `ingestionEndpoint` and `dcrImmutableId` become the Web Deploy parameters **Security Audit Ingestion Endpoint** and **Security Audit DCR Immutable Id** of the Api and the Scheduler (`Deployment/publish-web-profile-*.proj`). While they are empty, the apps write the security log file only.
+Its outputs `ingestionEndpoint` and `dcrImmutableId` become the Web Deploy parameters **Security Audit Ingestion Endpoint** and **Security Audit DCR Immutable Id** of the Api and the Scheduler (`Deployment/publish-web-profile-*.proj`). While they are empty, a deployed app stores **no** security events, so deploy these resources before or together with the app.
 
 ## 4. Event schema (`SecurityAudit_CL`)
 
@@ -78,7 +78,7 @@ Its outputs `ingestionEndpoint` and `dcrImmutableId` become the Web Deploy param
 - **Shutdown**: `StopAsync` completes the buffer and drains it until the host's shutdown timeout.
 - **Telemetry**: meter `Enigmatry.Entry.Blueprint.SecurityAudit` with counters `audit.sent`, `audit.failed`, `audit.dropped` and gauge `audit.queue_depth`, through the normal OpenTelemetry pipeline (ServiceDefaults subscribes to `Enigmatry.Entry.Blueprint.*`).
 - **Health check** (Api, `security-audit`): Degraded while the last upload failed or the buffer is more than 80% full.
-- **Local file**: `SecuritySerilog` keeps its `WriteTo.File` sink, now with `retainedFileTimeLimit` 90 days and no file count limit. It is **not** the audit record. Without ingestion configuration (development, tests, template users without the Azure resources) it is the only store.
+- **Local file**: the `SecuritySerilog` file sink is configured in `appsettings.Development.json` only. Deployed apps write no security events to disk, so there is no second copy of them that the app identity can read or change.
 
 ## 6. Failure semantics
 
@@ -88,6 +88,7 @@ Its outputs `ingestionEndpoint` and `dcrImmutableId` become the Web Deploy param
 | Azure Monitor rejects a batch | The batch is dropped; `audit.failed` and `audit.dropped` increment; an error is logged. |
 | Buffer full | Brief wait, then drop; `audit.dropped` increments. |
 | Shutdown timeout reached | Remaining events are lost; a warning is logged. |
+| No ingestion configuration outside Development | Security events are not stored, and nothing reports it. |
 | Process crash | Buffered events are lost (accepted). |
 
 Known gap: when the SDK splits a large batch into several requests and only some fail transiently, the retry re-sends the whole batch, so some rows can be stored twice (same `EventId`).
@@ -96,7 +97,7 @@ Known gap: when the SDK splits a large batch into several requests and only some
 
 In the repo (`Api.Tests/CoreFeatures/`):
 
-- The security log file rolls daily (`SecurityLoggerFixture`).
+- The local security log file rolls daily (`SecurityLoggerFixture`).
 - A full buffer drops the event and increments `audit.dropped`.
 - The worker uploads queued events, drains on stop, retries a transient failure, and drops a rejected batch without blocking the next one.
 - Template events map to the schema; `Details` carries the exception type and message but no stack trace.
