@@ -13,7 +13,7 @@ The dedicated security audit logger (`ISecurityLogger<T>` → `SecuritySerilog`)
 
 ## 2. Decision
 
-`ISecurityLogger<T>` and its callers stay as they are. The security logger gets one more Serilog sink that sends events to a custom table in a **security-owned Log Analytics workspace**, through the **Azure Monitor Logs Ingestion API** (DCR-based, Entra-authenticated). The app identity can append rows only. It cannot read, change or delete them. Failures of that sink are visible in metrics and the health check.
+`ISecurityLogger<T>` and its callers stay as they are. The security logger gets one more Serilog sink that sends events to a custom table in a **security-owned Log Analytics workspace**, through the **Azure Monitor Logs Ingestion API** (DCR-based, Entra-authenticated). The app identity can append rows only. It cannot read, change or delete them. Failures of that sink are visible in the application log and the health check.
 
 ```
 Api / Scheduler (managed identity)
@@ -74,10 +74,9 @@ Its outputs `ingestionEndpoint` and `dcrImmutableId` become the Web Deploy param
 
 - **Request details** (`SecurityAuditEnricher`): the event id, actor, client and trace id are added while the request is still running, because the upload happens later on a background thread. The actor type is `Service` when there is no HTTP context.
 - **Mapping** (`AuditEventMapper`): as in section 4.
-- **Buffering, batching and retries**: Serilog's own batching (`SecurityAuditLoggerSettings`), with up to `QueueCapacity` (10,000) queued events and batches of up to 500. Logging never blocks or throws into the caller. A failed batch is retried with increasing waits for `RetryTimeLimit` (one hour), then dropped.
+- **Buffering, batching and retries**: Serilog's own batching (`SecurityAuditLoggerSettings`), with its default queue limit of 100,000 events. Batches hold up to 500 events (Serilog's default is 1,000), because Azure Monitor accepts 1 MB per call and a split batch can cause duplicates. A failed batch is retried with increasing waits for `RetryTimeLimit`, one hour (Serilog's default is 10 minutes) to get through an Azure outage, then dropped. Logging never blocks or throws into the caller.
 - **Rejected batches** (`SecurityAuditSink`): a batch that Azure Monitor rejects (4xx other than 401, 403, 408 and 429, or a serialization error) is dropped instead of retried, so it cannot block the batches behind it. 401 and 403 are retried because a new role assignment takes minutes to apply.
 - **Shutdown**: disposing the logger uploads the queued events. When an upload fails during shutdown, the remaining events are lost. One upload attempt takes at most 10 seconds.
-- **Telemetry**: meter `Enigmatry.Entry.Blueprint.SecurityAudit` with counters `audit.received`, `audit.sent`, `audit.failed` and `audit.dropped`, through the normal OpenTelemetry pipeline (ServiceDefaults subscribes to `Enigmatry.Entry.Blueprint.*`).
 - **Health check** (Api, `security-audit`): Degraded while the last upload failed.
 - **Local file**: the `SecuritySerilog` file sink is configured in `appsettings.Development.json` only. Deployed apps write no security events to disk, so there is no second copy of them that the app identity can read or change.
 
@@ -85,9 +84,9 @@ Its outputs `ingestionEndpoint` and `dcrImmutableId` become the Web Deploy param
 
 | Situation | Behaviour |
 |---|---|
-| Upload fails transiently | Retry for up to one hour, then drop and count in `audit.dropped`; `audit.failed` increments; the health check reports Degraded. |
-| Azure Monitor rejects a batch | The batch is dropped; `audit.failed` and `audit.dropped` increment; an error is logged. |
-| Queue full | New events are lost. Serilog does not report this, so `audit.dropped` does not count them; they show as `audit.received` staying ahead of `audit.sent`. |
+| Upload fails transiently | Retry for up to one hour, then drop. Every failure is logged; the health check reports Degraded. |
+| Azure Monitor rejects a batch | The batch is dropped; an error with the number of events is logged; the health check reports Degraded. |
+| Queue full | New events are lost. Serilog does not report this. |
 | Upload fails during shutdown | Queued events are lost; an error is logged. |
 | No ingestion configuration outside Development | Security events are not stored, and nothing reports it. |
 | Process crash | Buffered events are lost (accepted). |
@@ -100,7 +99,7 @@ In the repo (`Api.Tests/CoreFeatures/`):
 
 - The local security log file rolls daily (`SecurityLoggerFixture`).
 - A logged event is uploaded when the logger is disposed, with the user and IP address of the request it was logged in.
-- A transient failure is left to Serilog to retry, a retried event keeps its `EventId`, and a rejected batch is dropped and counted.
+- A transient failure is left to Serilog to retry, a retried event keeps its `EventId`, and a rejected batch is dropped and reported.
 - Template events map to the schema; `Details` carries the exception type and message but no stack trace.
 
 Manual, in a non-production environment:

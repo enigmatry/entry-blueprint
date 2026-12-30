@@ -9,33 +9,36 @@ namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 public sealed class SecurityAuditSink(
     AuditEventMapper mapper,
     IAuditEventUploader uploader,
-    SecurityAuditMetrics metrics,
     ILogger<SecurityAuditSink> logger) : IBatchedLogEventSink, ILoggingFailureListener
 {
+    private volatile bool _lastUploadFailed;
+
+    public bool LastUploadFailed => _lastUploadFailed;
+
     public async Task EmitBatchAsync(IReadOnlyCollection<LogEvent> batch)
     {
         try
         {
             await uploader.UploadAsync(batch.Select(mapper.Map).ToList(), CancellationToken.None);
-            metrics.RecordSent(batch.Count);
+            _lastUploadFailed = false;
         }
         catch (Exception exception) when (IsRejection(exception))
         {
             // Rethrowing would make Serilog retry a batch that can never succeed, blocking the batches behind it.
-            RecordDroppedBatch(batch.Count, exception);
+            OnBatchDropped(batch.Count, exception);
         }
     }
 
     public void OnLoggingFailed(object sender, LoggingFailureKind kind, string message, IReadOnlyCollection<LogEvent>? events, Exception? exception)
     {
+        _lastUploadFailed = true;
         switch (kind)
         {
             case LoggingFailureKind.Temporary:
-                metrics.RecordFailed(events?.Count ?? 0);
                 logger.LogWarning(exception, "Uploading {BatchSize} security audit events failed and will be retried.", events?.Count);
                 break;
             case LoggingFailureKind.Permanent:
-                RecordDroppedBatch(events?.Count ?? 0, exception);
+                OnBatchDropped(events?.Count ?? 0, exception);
                 break;
             case LoggingFailureKind.Final:
             default:
@@ -44,10 +47,9 @@ public sealed class SecurityAuditSink(
         }
     }
 
-    private void RecordDroppedBatch(int count, Exception? exception)
+    private void OnBatchDropped(int count, Exception? exception)
     {
-        metrics.RecordFailed(count);
-        metrics.RecordDropped(count);
+        _lastUploadFailed = true;
         logger.LogError(exception, "Dropped {BatchSize} security audit events that could not be uploaded.", count);
     }
 

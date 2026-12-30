@@ -7,13 +7,11 @@ using Serilog.Events;
 
 namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 
-public sealed class SecurityAuditEnricher(IHttpContextAccessor httpContextAccessor, SecurityAuditMetrics metrics) : ILogEventEnricher
+public sealed class SecurityAuditEnricher(IHttpContextAccessor httpContextAccessor) : ILogEventEnricher
 {
     // Mapping this in the sink instead would lose the HTTP context and give a retried event a new EventId.
     public void Enrich(LogEvent logEvent, ILogEventPropertyFactory propertyFactory)
     {
-        metrics.RecordReceived();
-
         var httpContext = httpContextAccessor.HttpContext;
         var user = httpContext?.User;
         var isAuthenticated = user?.Identity?.IsAuthenticated == true;

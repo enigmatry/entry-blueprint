@@ -18,9 +18,7 @@ public static class SecurityAuditServiceCollectionExtensions
         }
 
         services.AddSingleton(options);
-        services.AddMetrics();
         services.AddHttpContextAccessor();
-        services.AddSingleton<SecurityAuditMetrics>();
         services.AddSingleton<SecurityAuditEnricher>();
         services.AddSingleton<AuditEventMapper>();
         services.AddSingleton<SecurityAuditSink>();

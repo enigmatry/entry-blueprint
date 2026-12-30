@@ -11,7 +11,6 @@ public sealed class SecurityAuditLoggerSettings(SecurityAuditOptions options, Se
             .WriteTo.Fallible(writeTo => writeTo.Sink(sink, new BatchingOptions
             {
                 BatchSizeLimit = SecurityAuditOptions.BatchSize,
-                QueueLimit = options.QueueCapacity,
                 RetryTimeLimit = options.RetryTimeLimit
             }), sink);
 }

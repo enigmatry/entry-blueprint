@@ -19,7 +19,6 @@ public class SecurityAuditSinkFixture
 {
     private List<AuditEvent> _uploaded = null!;
     private IAuditEventUploader _uploader = null!;
-    private SecurityAuditMetrics _metrics = null!;
     private SecurityAuditSink _sink = null!;
 
     [SetUp]
@@ -29,15 +28,14 @@ public class SecurityAuditSinkFixture
         _uploader = A.Fake<IAuditEventUploader>();
         A.CallTo(() => _uploader.UploadAsync(A<IReadOnlyCollection<AuditEvent>>._, A<CancellationToken>._))
             .Invokes((IReadOnlyCollection<AuditEvent> events, CancellationToken _) => _uploaded.AddRange(events));
-        _metrics = SecurityAuditTestData.CreateMetrics();
-        _sink = new SecurityAuditSink(new AuditEventMapper(), _uploader, _metrics, NullLogger<SecurityAuditSink>.Instance);
+        _sink = new SecurityAuditSink(new AuditEventMapper(), _uploader, NullLogger<SecurityAuditSink>.Instance);
     }
 
     [Test]
     public void LoggedEventIsUploadedOnDisposeWithTheUserOfTheRequest()
     {
         var httpContextAccessor = new HttpContextAccessor();
-        var settings = new SecurityAuditLoggerSettings(new SecurityAuditOptions(), new SecurityAuditEnricher(httpContextAccessor, _metrics), _sink);
+        var settings = new SecurityAuditLoggerSettings(new SecurityAuditOptions(), new SecurityAuditEnricher(httpContextAccessor), _sink);
         using (var serilogLogger = new SecuritySerilogLogger(new ConfigurationBuilder().Build(), settings))
         {
             httpContextAccessor.HttpContext = CreateHttpContext("user-1", "10.0.0.1");
@@ -60,34 +58,31 @@ public class SecurityAuditSinkFixture
     }
 
     [Test]
-    public async Task RejectedBatchIsCountedAsDroppedInsteadOfRetried()
+    public async Task RejectedBatchIsReportedAsFailedInsteadOfRetried()
     {
-        var dropped = new List<long>();
-        using var listener = SecurityAuditTestData.ListenTo("audit.dropped", dropped);
         ArrangeUploadFailure(400);
 
         await _sink.EmitBatchAsync([CreateLogEvent(), CreateLogEvent()]);
 
-        dropped.ShouldBe([2]);
-        _metrics.LastUploadFailed.ShouldBeTrue();
+        _sink.LastUploadFailed.ShouldBeTrue();
     }
 
     [Test]
-    public void BatchThatSerilogGivesUpOnIsCountedAsDropped()
+    public async Task FailureIsClearedByTheNextSuccessfulUpload()
     {
-        var dropped = new List<long>();
-        using var listener = SecurityAuditTestData.ListenTo("audit.dropped", dropped);
+        _sink.OnLoggingFailed(this, LoggingFailureKind.Temporary, "failed emitting a batch", [CreateLogEvent()], null);
+        var failedBeforeRetry = _sink.LastUploadFailed;
 
-        _sink.OnLoggingFailed(this, LoggingFailureKind.Permanent, "dropping the current batch", [CreateLogEvent()], null);
+        await _sink.EmitBatchAsync([CreateLogEvent()]);
 
-        dropped.ShouldBe([1]);
+        (failedBeforeRetry, _sink.LastUploadFailed).ShouldBe((true, false));
     }
 
     [Test]
     public async Task RetriedEventKeepsItsEventId()
     {
         var logEvent = CreateLogEvent();
-        new SecurityAuditEnricher(new HttpContextAccessor(), _metrics).Enrich(logEvent, new PropertyFactory());
+        new SecurityAuditEnricher(new HttpContextAccessor()).Enrich(logEvent, new PropertyFactory());
 
         await _sink.EmitBatchAsync([logEvent]);
         await _sink.EmitBatchAsync([logEvent]);
