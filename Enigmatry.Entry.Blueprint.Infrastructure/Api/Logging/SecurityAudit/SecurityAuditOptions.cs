@@ -13,7 +13,6 @@ public sealed class SecurityAuditOptions
 
     public string? IngestionEndpoint { get; set; }
     public string? DcrImmutableId { get; set; }
-    public TimeSpan RetryTimeLimit { get; set; } = TimeSpan.FromHours(1);
 
     // Web Deploy leaves the __token__ in place when a parameter is missing; that is not an absolute URI.
     public bool IsIngestionEnabled =>

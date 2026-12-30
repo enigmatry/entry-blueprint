@@ -74,7 +74,7 @@ Its outputs `ingestionEndpoint` and `dcrImmutableId` become the Web Deploy param
 
 - **Request details** (`SecurityAuditEnricher`): the event id, actor, client and trace id are added while the request is still running, because the upload happens later on a background thread. The actor type is `Service` when there is no HTTP context.
 - **Mapping** (`AuditEventMapper`): as in section 4.
-- **Buffering, batching and retries**: Serilog's own batching (`SecurityAuditLoggerSettings`), with its default queue limit of 100,000 events. Batches hold up to 500 events (Serilog's default is 1,000), because Azure Monitor accepts 1 MB per call and a split batch can cause duplicates. A failed batch is retried with increasing waits for `RetryTimeLimit`, one hour (Serilog's default is 10 minutes) to get through an Azure outage, then dropped. Logging never blocks or throws into the caller.
+- **Buffering, batching and retries**: Serilog's own batching (`SecurityAuditLoggerSettings`), with its default limits: a queue of 100,000 events, and 10 minutes of retries with increasing waits before a failed batch is dropped. Batches hold up to 500 events (Serilog's default is 1,000), because Azure Monitor accepts 1 MB per call and a split batch can cause duplicates. Logging never blocks or throws into the caller.
 - **Rejected batches** (`SecurityAuditSink`): a batch that Azure Monitor rejects (4xx other than 401, 403, 408 and 429, or a serialization error) is dropped instead of retried, so it cannot block the batches behind it. 401 and 403 are retried because a new role assignment takes minutes to apply.
 - **Shutdown**: disposing the logger uploads the queued events. When an upload fails during shutdown, the remaining events are lost. One upload attempt takes at most 10 seconds.
 - **Health check** (Api, `security-audit`): Degraded while the last upload failed.
@@ -84,7 +84,7 @@ Its outputs `ingestionEndpoint` and `dcrImmutableId` become the Web Deploy param
 
 | Situation | Behaviour |
 |---|---|
-| Upload fails transiently | Retry for up to one hour, then drop. Every failure is logged; the health check reports Degraded. |
+| Upload fails transiently | Retry for up to 10 minutes, then drop. Every failure is logged; the health check reports Degraded. |
 | Azure Monitor rejects a batch | The batch is dropped; an error with the number of events is logged; the health check reports Degraded. |
 | Queue full | New events are lost. Serilog does not report this. |
 | Upload fails during shutdown | Queued events are lost; an error is logged. |

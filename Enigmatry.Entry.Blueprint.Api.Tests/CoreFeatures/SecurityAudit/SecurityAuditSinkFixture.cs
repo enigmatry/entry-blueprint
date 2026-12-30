@@ -35,7 +35,7 @@ public class SecurityAuditSinkFixture
     public void LoggedEventIsUploadedOnDisposeWithTheUserOfTheRequest()
     {
         var httpContextAccessor = new HttpContextAccessor();
-        var settings = new SecurityAuditLoggerSettings(new SecurityAuditOptions(), new SecurityAuditEnricher(httpContextAccessor), _sink);
+        var settings = new SecurityAuditLoggerSettings(new SecurityAuditEnricher(httpContextAccessor), _sink);
         using (var serilogLogger = new SecuritySerilogLogger(new ConfigurationBuilder().Build(), settings))
         {
             httpContextAccessor.HttpContext = CreateHttpContext("user-1", "10.0.0.1");
