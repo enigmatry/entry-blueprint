@@ -72,7 +72,7 @@ Its outputs `ingestionEndpoint` and `dcrImmutableId` become the Web Deploy param
 
 `AppAddSecurityAudit` (called by the Api and the Scheduler) registers the sink only when the `SecurityAudit` section holds an ingestion endpoint and DCR immutable id.
 
-- **Request details** (`SecurityAuditEnricher`): the event id, actor, client and trace id are added while the request is still running, because the upload happens later on a background thread. The actor type is `Service` when there is no HTTP context.
+- **Request details** (`SecurityAuditEnricher`): the event id, actor, client and trace id are added while the request is still running, because the upload happens later on a background thread. For a validated token the actor comes from the token (`SecurityAuditActor`), because `HttpContext.User` is not set yet at that point. The actor type is `Service` when there is no HTTP context.
 - **Mapping** (`AuditEventMapper`): as in section 4.
 - **Buffering, batching and retries**: Serilog's own batching (`SecurityAuditLoggerSettings`), with its default limits: a queue of 100,000 events, and 10 minutes of retries with increasing waits before a failed batch is dropped. Batches hold up to 500 events (Serilog's default is 1,000), because Azure Monitor accepts 1 MB per call and a split batch can cause duplicates. Logging never blocks or throws into the caller.
 - **Rejected batches** (`SecurityAuditSink`): a batch that Azure Monitor rejects (4xx other than 401, 403, 408 and 429, or a serialization error) is dropped instead of retried, so it cannot block the batches behind it. 401 and 403 are retried because a new role assignment takes minutes to apply.

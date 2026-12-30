@@ -1,7 +1,5 @@
 using System.Diagnostics;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Identity.Web;
 using Serilog.Core;
 using Serilog.Events;
 
@@ -13,12 +11,10 @@ public sealed class SecurityAuditEnricher(IHttpContextAccessor httpContextAccess
     public void Enrich(LogEvent logEvent, ILogEventPropertyFactory propertyFactory)
     {
         var httpContext = httpContextAccessor.HttpContext;
-        var user = httpContext?.User;
-        var isAuthenticated = user?.Identity?.IsAuthenticated == true;
 
         Add(nameof(AuditEvent.EventId), Guid.NewGuid());
-        Add(nameof(AuditEvent.ActorId), isAuthenticated ? GetActorId(user!) : null);
-        Add(nameof(AuditEvent.ActorType), GetActorType(httpContext, isAuthenticated));
+        Add(nameof(AuditEvent.ActorId), SecurityAuditActor.GetId(httpContext?.User));
+        Add(nameof(AuditEvent.ActorType), GetActorType(httpContext));
         Add(nameof(AuditEvent.SourceIp), httpContext?.Connection.RemoteIpAddress?.ToString());
         Add(nameof(AuditEvent.UserAgent), httpContext?.Request.Headers.UserAgent.ToString());
         Add(nameof(AuditEvent.CorrelationId), Activity.Current?.TraceId.ToHexString() ?? httpContext?.TraceIdentifier);
@@ -26,12 +22,8 @@ public sealed class SecurityAuditEnricher(IHttpContextAccessor httpContextAccess
         void Add(string name, object? value) => logEvent.AddPropertyIfAbsent(propertyFactory.CreateProperty(name, value));
     }
 
-    // ICurrentUserProvider would recurse here: it writes security events itself.
-    private static string? GetActorId(ClaimsPrincipal user) =>
-        user.GetObjectId() ?? user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.Identity?.Name;
-
-    private static string GetActorType(HttpContext? httpContext, bool isAuthenticated) =>
+    private static string GetActorType(HttpContext? httpContext) =>
         httpContext == null ? AuditActorTypes.Service
-        : isAuthenticated ? AuditActorTypes.User
+        : SecurityAuditActor.IsAuthenticated(httpContext.User) ? AuditActorTypes.User
         : AuditActorTypes.Anonymous;
 }

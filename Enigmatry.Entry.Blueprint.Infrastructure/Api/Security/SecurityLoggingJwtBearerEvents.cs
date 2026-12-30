@@ -1,4 +1,5 @@
 using Enigmatry.Entry.Blueprint.Core.Logging;
+using Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 using JetBrains.Annotations;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -15,8 +16,12 @@ public class SecurityLoggingJwtBearerEvents : JwtBearerEvents
 {
     public override Task TokenValidated(TokenValidatedContext context)
     {
-        ResolveLogger(context).LogSecurityDebug("Token validated for {UserName} from {RemoteIpAddress}.",
-            context.Principal?.Identity?.Name, context.HttpContext.Connection.RemoteIpAddress);
+        // The authentication middleware sets HttpContext.User only after this event.
+        using (SecurityAuditActor.PushToLogContext(context.Principal))
+        {
+            ResolveLogger(context).LogSecurityDebug("Token validated for {UserName} from {RemoteIpAddress}.",
+                context.Principal?.Identity?.Name, context.HttpContext.Connection.RemoteIpAddress);
+        }
         return base.TokenValidated(context);
     }
 
