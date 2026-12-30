@@ -14,10 +14,13 @@ namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 /// The event type follows from the writing class, the outcome from the level (warning and above is a failure), and
 /// the rendered message and template properties go into <see cref="AuditEvent.Details"/>.
 /// </summary>
-public sealed class AuditEventMapper(AuditEventContext context)
+public sealed class AuditEventMapper
 {
     private const string SourceContextProperty = "SourceContext";
     private const string EventNameProperty = "EventName";
+
+    private static readonly string AppInstance =
+        Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID") ?? Environment.MachineName;
 
     private static readonly (string SourceContextFragment, string EventType)[] EventTypesBySource =
     [
@@ -53,14 +56,21 @@ public sealed class AuditEventMapper(AuditEventContext context)
             details["ExceptionMessage"] = exception.Message;
         }
 
-        return context.Enrich(new AuditEvent
+        return new AuditEvent
         {
+            EventId = Guid.TryParse(GetScalar(logEvent, nameof(AuditEvent.EventId)), out var eventId) ? eventId : Guid.NewGuid(),
             TimeGenerated = logEvent.Timestamp.ToUniversalTime(),
             EventType = GetEventType(sourceContext),
             Action = GetScalar(logEvent, EventNameProperty) ?? GetShortName(sourceContext),
             Outcome = logEvent.Level >= LogEventLevel.Warning ? AuditOutcomes.Failure : AuditOutcomes.Success,
+            ActorId = GetScalar(logEvent, nameof(AuditEvent.ActorId)),
+            ActorType = GetScalar(logEvent, nameof(AuditEvent.ActorType)),
+            SourceIp = GetScalar(logEvent, nameof(AuditEvent.SourceIp)),
+            UserAgent = GetScalar(logEvent, nameof(AuditEvent.UserAgent)),
+            CorrelationId = GetScalar(logEvent, nameof(AuditEvent.CorrelationId)),
+            AppInstance = AppInstance,
             Details = details
-        });
+        };
     }
 
     private static string GetEventType(string? sourceContext)

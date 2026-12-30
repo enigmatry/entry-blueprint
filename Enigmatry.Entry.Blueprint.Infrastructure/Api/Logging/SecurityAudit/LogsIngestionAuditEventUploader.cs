@@ -18,9 +18,9 @@ public sealed class LogsIngestionAuditEventUploader(SecurityAuditOptions options
     private static LogsIngestionClientOptions CreateClientOptions()
     {
         var clientOptions = new LogsIngestionClientOptions();
-        // Privileged events upload inside the command's transaction: a slow endpoint must not hold its locks for
-        // the SDK default of 100 seconds.
+        // Serilog waits for a running upload on shutdown and retries failed batches itself.
         clientOptions.Retry.NetworkTimeout = TimeSpan.FromSeconds(10);
+        clientOptions.Retry.MaxRetries = 0;
         return clientOptions;
     }
 }

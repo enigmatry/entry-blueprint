@@ -9,16 +9,6 @@ internal static class SecurityAuditTestData
     public static SecurityAuditMetrics CreateMetrics() =>
         new(new ServiceCollection().AddMetrics().BuildServiceProvider().GetRequiredService<IMeterFactory>());
 
-    public static AuditEvent CreateAuditEvent() =>
-        new()
-        {
-            TimeGenerated = DateTimeOffset.UtcNow,
-            EventType = AuditEventTypes.Authentication,
-            Action = "Login",
-            Outcome = AuditOutcomes.Failure
-        };
-
-    /// <summary>Collects the measurements of one audit instrument, from every meter factory.</summary>
     public static MeterListener ListenTo(string instrumentName, List<long> measurements)
     {
         var listener = new MeterListener

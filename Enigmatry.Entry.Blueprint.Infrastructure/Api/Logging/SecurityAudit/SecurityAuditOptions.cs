@@ -10,19 +10,13 @@ public sealed class SecurityAuditOptions
     // Must match streamName in infra/security-audit/main.bicep.
     public const string StreamName = "Custom-SecurityAudit";
     public const int BatchSize = 500;
-    public static readonly TimeSpan MaxRetryDelay = TimeSpan.FromMinutes(1);
 
-    /// <summary>Logs ingestion endpoint of the data collection rule (the <c>ingestionEndpoint</c> Bicep output).</summary>
     public string? IngestionEndpoint { get; set; }
-
     public string? DcrImmutableId { get; set; }
     public int QueueCapacity { get; set; } = 10_000;
-    public TimeSpan EnqueueTimeout { get; set; } = TimeSpan.FromMilliseconds(100);
-    public TimeSpan InitialRetryDelay { get; set; } = TimeSpan.FromSeconds(1);
+    public TimeSpan RetryTimeLimit { get; set; } = TimeSpan.FromHours(1);
 
-    public int DegradedQueueDepth => QueueCapacity * 4 / 5;
-
-    // Unreplaced Web Deploy tokens are not absolute URIs, so a deployment without the parameters writes the file only.
+    // Web Deploy leaves the __token__ in place when a parameter is missing; that is not an absolute URI.
     public bool IsIngestionEnabled =>
         Uri.TryCreate(IngestionEndpoint, UriKind.Absolute, out _) && !String.IsNullOrWhiteSpace(DcrImmutableId);
 }

@@ -2,7 +2,7 @@ using System.Reflection;
 using Enigmatry.Entry.AspNetCore.OpenTelemetry;
 using Microsoft.Extensions.Configuration;
 using Serilog;
-using Serilog.Core;
+using Serilog.Configuration;
 using Serilog.Settings.Configuration;
 
 namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Init;
@@ -35,14 +35,14 @@ public static class SerilogStartupExtension
     /// Azure Monitor sink when ingestion is configured; without either, security events are not persisted.
     /// </summary>
     public static LoggerConfiguration AppConfigureSecuritySerilog(this LoggerConfiguration loggerConfiguration, IConfiguration configuration,
-        ILogEventSink? auditEventSink = null)
+        ILoggerSettings? auditSettings = null)
     {
         loggerConfiguration
             .ApplyCommonEnrichers()
             .ReadFrom.Configuration(configuration, new ConfigurationReaderOptions { SectionName = SecurityLogConfigurationSection });
-        if (auditEventSink != null)
+        if (auditSettings != null)
         {
-            loggerConfiguration.WriteTo.Sink(auditEventSink);
+            loggerConfiguration.ReadFrom.Settings(auditSettings);
         }
         return loggerConfiguration;
     }

@@ -2,7 +2,6 @@ using Enigmatry.Entry.Blueprint.ApplicationServices.Auditing;
 using Enigmatry.Entry.Blueprint.Domain.Products.DomainEvents;
 using Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 using Enigmatry.Entry.Blueprint.Infrastructure.Authorization;
-using Microsoft.AspNetCore.Http;
 using Serilog;
 using Serilog.Core;
 using Serilog.Events;
@@ -13,7 +12,7 @@ namespace Enigmatry.Entry.Blueprint.Api.Tests.CoreFeatures.SecurityAudit;
 [Category("unit")]
 public class AuditEventMapperFixture
 {
-    private readonly AuditEventMapper _mapper = new(new AuditEventContext(new HttpContextAccessor()));
+    private readonly AuditEventMapper _mapper = new();
 
     [Test]
     public void WarningIsMappedToAFailureOfTheWritingClassWithoutTheStackTrace()
@@ -27,7 +26,6 @@ public class AuditEventMapperFixture
         auditEvent.EventType.ShouldBe(AuditEventTypes.Authorization);
         auditEvent.Action.ShouldBe(nameof(SecurityLoggingAuthorizationMiddlewareResultHandler));
         auditEvent.Outcome.ShouldBe(AuditOutcomes.Failure);
-        auditEvent.ActorType.ShouldBe(AuditActorTypes.Service);
         auditEvent.Details["Message"].ShouldBe("User 42 was denied access to \"/api/users\".");
         auditEvent.Details["UserId"].ShouldBe(42);
         auditEvent.Details["ExceptionType"].ShouldBe(typeof(InvalidOperationException).FullName);
