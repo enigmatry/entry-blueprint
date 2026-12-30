@@ -13,12 +13,6 @@
     <parameter name="Rolling Log File Path" description="Rolling Log File Path" defaultValue="">
         <parameterEntry kind="TextFile" scope="appsettings.json" match="__rollingLogFilePath__" />
     </parameter>
-    <parameter name="Security Audit Ingestion Endpoint" description="Logs ingestion endpoint of the security audit DCR (ingestionEndpoint output of infra/security-audit); empty means security events are not stored" defaultValue="">
-        <parameterEntry kind="TextFile" scope="appsettings.json" match="__securityAuditIngestionEndpoint__" />
-    </parameter>
-    <parameter name="Security Audit DCR Immutable Id" description="Immutable id of the security audit DCR (dcrImmutableId output of infra/security-audit)" defaultValue="">
-        <parameterEntry kind="TextFile" scope="appsettings.json" match="__securityAuditDcrImmutableId__" />
-    </parameter>
     <parameter name="Key Vault Name" description="Key Vault Name" defaultValue="">
         <parameterEntry kind="TextFile" scope="appsettings.json" match="__keyVaultName__" />
     </parameter>

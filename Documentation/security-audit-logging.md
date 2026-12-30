@@ -13,41 +13,35 @@ The dedicated security audit logger (`ISecurityLogger<T>` → `SecuritySerilog`)
 
 ## 2. Decision
 
-`ISecurityLogger<T>` and its callers stay as they are. The security logger gets one more Serilog sink that sends events to a custom table in a **security-owned Log Analytics workspace**, through the **Azure Monitor Logs Ingestion API** (DCR-based, Entra-authenticated). The app identity can append rows only. It cannot read, change or delete them. Failures of that sink are visible in the application log and the health check.
+`ISecurityLogger<T>` and its callers stay as they are. The security logger gets one more Serilog sink that sends events to a custom table in a **separate Log Analytics workspace**, through the **Azure Monitor Logs Ingestion API** (DCR-based, Entra-authenticated). The app identity can append rows only. It cannot read, change or delete them. Failures of that sink are visible in the application log and the health check.
 
 ```
 Api / Scheduler (managed identity)
    │  ISecurityLogger<T> → Serilog (built-in batching) → SecurityAuditSink
    │  Logs Ingestion API (Monitoring Metrics Publisher on the DCR only)
    ▼
-DCR ──► SecurityAudit_CL  (security-owned Log Analytics workspace, explicit retention)
+DCR ──► SecurityAudit_CL  (separate Log Analytics workspace, explicit retention)
 
 SecuritySerilog file: local development only
 ```
 
 Out of scope, as separate requirements: a WORM export of the table, and security-detection alert rules (failed-login bursts, 403 spikes, silence of the audit log).
 
-## 3. Azure resources (`infra/security-audit/main.bicep`)
+## 3. Azure resources
 
-All of these live in a resource group owned by the security team, **outside** the reach of the app's CI/CD service principal. The Bicep is not part of the app pipelines.
+The Azure infrastructure templates create these, not this repository. For Entry Blueprint that is `tenants/enigmatry/projects/enigmatry-entry-blueprint` in the `enigmatry-cicd-azure-infra` repository, with the shared module `modules/OperationalInsights/securityAuditLog.bicep`.
 
 | Resource | Notes |
 |---|---|
-| Log Analytics workspace | Dedicated to security audit. CanNotDelete lock. Nobody holds the Data Purger role in normal operation. |
-| Custom table `SecurityAudit_CL` | Analytics plan, `retentionInDays` and `totalRetentionInDays` from parameters. Schema in section 4. |
+| Log Analytics workspace | Dedicated to security audit, in the app's resource group and covered by its CanNotDelete lock. Read access is inherited, the same as for the regular workspace. |
+| Custom table `SecurityAudit_CL` | Analytics plan with explicit retention. Schema in section 4. |
 | Data collection rule (DCR) | `kind: Direct`, so it has its own logs ingestion endpoint and no DCE is needed. Input stream `Custom-SecurityAudit`, output to `SecurityAudit_CL`. |
-| Role assignments | Each app managed identity → **Monitoring Metrics Publisher**, scoped to **the DCR only**. No roles on the workspace, so no read or purge. |
-| Reader access | Security reader group → Log Analytics Reader scoped to the `SecurityAudit_CL` table. |
+| Role assignment | App managed identity → **Monitoring Metrics Publisher**, scoped to **the DCR only**. No roles on the workspace, so no read or purge. |
+| App settings | `SecurityAudit__IngestionEndpoint` and `SecurityAudit__DcrImmutableId` on the web app, filled from the DCR. The Api and the Scheduler both read them. |
 
-Deploy (per environment, by the security team):
+While these app settings are missing, a deployed app stores **no** security events, so deploy the infrastructure before the app.
 
-```sh
-az deployment group create \
-  --resource-group <security-audit-resource-group> \
-  --parameters infra/security-audit/main.nonprod.bicepparam
-```
-
-Its outputs `ingestionEndpoint` and `dcrImmutableId` become the Web Deploy parameters **Security Audit Ingestion Endpoint** and **Security Audit DCR Immutable Id** of the Api and the Scheduler (`Deployment/publish-web-profile-*.proj`). While they are empty, a deployed app stores **no** security events, so deploy these resources before or together with the app.
+Anyone with Contributor on the resource group can change or delete these resources. The app identity cannot.
 
 ## 4. Event schema (`SecurityAudit_CL`)
 
@@ -104,11 +98,11 @@ In the repo (`Api.Tests/CoreFeatures/`):
 
 Manual, in a non-production environment:
 
-- Deploy the Bicep, set the two Web Deploy parameters, trigger a 401/403: rows arrive in `SecurityAudit_CL`.
+- Deploy the infrastructure, then the app, and trigger a 401/403: rows arrive in `SecurityAudit_CL`.
 - The app identity gets **403** when it tries to query or purge the table.
 
 ## 8. Open decisions
 
-- [ ] Retention period (interactive, total): parameters, defaults 90 / 730 days for production. Check legal and compliance requirements per project.
-- [ ] Which team owns the workspace and subscription, and who is in the reader group: per project.
+- [ ] Retention period (interactive / total): 30 / 90 days for test, 90 / 730 days for production, set in the infrastructure templates. Check legal and compliance requirements per project.
+- [ ] Whether the workspace needs its own resource group, owned by a security team: per project.
 - [ ] WORM export and security-detection alert rules: separate requirements.
