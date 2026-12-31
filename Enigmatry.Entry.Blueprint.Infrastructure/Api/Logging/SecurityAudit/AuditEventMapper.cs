@@ -12,7 +12,7 @@ namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 /// <summary>
 /// Maps a message-template event written through <see cref="ISecurityLogger{TCategoryName}"/> onto the audit schema.
 /// The event type follows from the writing class, the outcome from the level (warning and above is a failure), and
-/// the rendered message and template properties go into <see cref="AuditEvent.Details"/>.
+/// the message template and its properties go into <see cref="AuditEvent.Details"/>.
 /// </summary>
 public sealed class AuditEventMapper
 {
@@ -37,7 +37,7 @@ public sealed class AuditEventMapper
 
         var details = new Dictionary<string, object?>
         {
-            ["Message"] = logEvent.RenderMessage(CultureInfo.InvariantCulture),
+            ["MessageTemplate"] = logEvent.MessageTemplate.Text,
             ["Level"] = logEvent.Level.ToString(),
             [SourceContextProperty] = sourceContext
         };

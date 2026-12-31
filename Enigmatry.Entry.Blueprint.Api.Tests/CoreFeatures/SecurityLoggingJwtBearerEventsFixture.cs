@@ -10,7 +10,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Shouldly;
 
 namespace Enigmatry.Entry.Blueprint.Api.Tests.CoreFeatures;
 
@@ -25,29 +24,29 @@ public class SecurityLoggingJwtBearerEventsFixture
         A.CallTo(() => uploader.UploadAsync(A<IReadOnlyCollection<AuditEvent>>._, A<CancellationToken>._))
             .Invokes((IReadOnlyCollection<AuditEvent> events, CancellationToken _) => uploaded.AddRange(events));
         var httpContextAccessor = new HttpContextAccessor();
+        using var sink = new SecurityAuditSink(new AuditEventMapper(), uploader, NullLogger<SecurityAuditSink>.Instance);
 
-        using (var serilogLogger = CreateSerilogLogger(httpContextAccessor, uploader))
+        using (var serilogLogger = CreateSerilogLogger(httpContextAccessor, sink))
         {
             httpContextAccessor.HttpContext = CreateHttpContext(serilogLogger);
             await new SecurityLoggingJwtBearerEvents().TokenValidated(CreateContext(httpContextAccessor.HttpContext, "user-1"));
         }
 
-        var auditEvent = uploaded.ShouldHaveSingleItem();
-        (auditEvent.ActorId, auditEvent.ActorType).ShouldBe(("user-1", AuditActorTypes.User));
+        await Verify(uploaded);
     }
 
-    private static SecuritySerilogLogger CreateSerilogLogger(IHttpContextAccessor httpContextAccessor, IAuditEventUploader uploader)
+    private static SecuritySerilogLogger CreateSerilogLogger(IHttpContextAccessor httpContextAccessor, SecurityAuditSink sink)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["SecuritySerilog:MinimumLevel:Default"] = "Debug" })
             .Build();
-        var sink = new SecurityAuditSink(new AuditEventMapper(), uploader, NullLogger<SecurityAuditSink>.Instance);
         return new SecuritySerilogLogger(configuration, new SecurityAuditLoggerSettings(new SecurityAuditEnricher(httpContextAccessor), sink));
     }
 
     private static DefaultHttpContext CreateHttpContext(SecuritySerilogLogger serilogLogger) =>
         new()
         {
+            TraceIdentifier = "trace-1",
             RequestServices = new ServiceCollection()
                 .AddSingleton<ISecurityLogger<SecurityLoggingJwtBearerEvents>>(new SecurityLogger<SecurityLoggingJwtBearerEvents>(serilogLogger))
                 .BuildServiceProvider()

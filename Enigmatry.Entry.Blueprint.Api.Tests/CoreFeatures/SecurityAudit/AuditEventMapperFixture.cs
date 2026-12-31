@@ -12,10 +12,11 @@ namespace Enigmatry.Entry.Blueprint.Api.Tests.CoreFeatures.SecurityAudit;
 [Category("unit")]
 public class AuditEventMapperFixture
 {
+    private static readonly string AssemblyVersion = typeof(ProductCreatedDomainEvent).Assembly.GetName().Version!.ToString();
     private readonly AuditEventMapper _mapper = new();
 
     [Test]
-    public void WarningIsMappedToAFailureOfTheWritingClassWithoutTheStackTrace()
+    public async Task WarningIsMappedToAFailureOfTheWritingClassWithoutTheStackTrace()
     {
         var exception = CreateThrownException("Token expired.");
 
@@ -23,26 +24,18 @@ public class AuditEventMapperFixture
             logger.Warning(exception, "User {UserId} was denied access to {Path}.", 42, "/api/users"));
         var auditEvent = _mapper.Map(logEvent);
 
-        auditEvent.EventType.ShouldBe(AuditEventTypes.Authorization);
-        auditEvent.Action.ShouldBe(nameof(SecurityLoggingAuthorizationMiddlewareResultHandler));
-        auditEvent.Outcome.ShouldBe(AuditOutcomes.Failure);
-        auditEvent.Details["Message"].ShouldBe("User 42 was denied access to \"/api/users\".");
-        auditEvent.Details["UserId"].ShouldBe(42);
-        auditEvent.Details["ExceptionType"].ShouldBe(typeof(InvalidOperationException).FullName);
-        auditEvent.Details["ExceptionMessage"].ShouldBe("Token expired.");
-        auditEvent.Details.Values.OfType<string>().ShouldNotContain(value => value.Contains(nameof(CreateThrownException), StringComparison.Ordinal));
+        await Verify(auditEvent);
     }
 
     [Test]
-    public void DomainEventIsMappedToASuccessfulDataChangeNamedAfterTheEvent()
+    public async Task DomainEventIsMappedToASuccessfulDataChangeNamedAfterTheEvent()
     {
         var logEvent = CaptureLogEvent<AuditableDomainEventNotificationHandler<ProductCreatedDomainEvent>>(logger =>
-            logger.Information("Event name: {EventName}, initiated by user: {UserId}", "ProductCreated", 42));
+            logger.Information("Event name: {EventName}, Payload: {@Payload}, initiated by user: {UserId}",
+                "ProductCreated", new { Name = "Book" }, 42));
         var auditEvent = _mapper.Map(logEvent);
 
-        auditEvent.EventType.ShouldBe(AuditEventTypes.DataChange);
-        auditEvent.Action.ShouldBe("ProductCreated");
-        auditEvent.Outcome.ShouldBe(AuditOutcomes.Success);
+        await Verify(auditEvent).ScrubLinesWithReplace(line => line.Replace(AssemblyVersion, "{Version}", StringComparison.Ordinal));
     }
 
     private static LogEvent CaptureLogEvent<TSource>(Action<ILogger> write)

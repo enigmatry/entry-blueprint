@@ -8,5 +8,9 @@ public sealed class SecurityAuditLoggerSettings(SecurityAuditEnricher enricher, 
     public void Configure(LoggerConfiguration loggerConfiguration) =>
         loggerConfiguration
             .Enrich.With(enricher)
-            .WriteTo.Fallible(writeTo => writeTo.Sink(sink, new BatchingOptions { BatchSizeLimit = SecurityAuditOptions.BatchSize }), sink);
+            .WriteTo.Fallible(writeTo => writeTo.Sink(sink, new BatchingOptions
+            {
+                BatchSizeLimit = SecurityAuditOptions.BatchSize,
+                RetryTimeLimit = SecurityAuditOptions.RetryTimeLimit
+            }), sink);
 }

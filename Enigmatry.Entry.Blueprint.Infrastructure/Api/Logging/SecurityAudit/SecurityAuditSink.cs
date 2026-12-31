@@ -9,9 +9,10 @@ namespace Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 public sealed class SecurityAuditSink(
     AuditEventMapper mapper,
     IAuditEventUploader uploader,
-    ILogger<SecurityAuditSink> logger) : IBatchedLogEventSink, ILoggingFailureListener
+    ILogger<SecurityAuditSink> logger) : IBatchedLogEventSink, ILoggingFailureListener, IDisposable
 {
     private volatile bool _lastUploadFailed;
+    private int _eventsAwaitingRetry;
 
     public bool LastUploadFailed => _lastUploadFailed;
 
@@ -21,6 +22,7 @@ public sealed class SecurityAuditSink(
         {
             await uploader.UploadAsync(batch.Select(mapper.Map).ToList(), CancellationToken.None);
             _lastUploadFailed = false;
+            _eventsAwaitingRetry = 0;
         }
         catch (Exception exception) when (IsRejection(exception))
         {
@@ -35,6 +37,7 @@ public sealed class SecurityAuditSink(
         switch (kind)
         {
             case LoggingFailureKind.Temporary:
+                _eventsAwaitingRetry = events?.Count ?? 0;
                 logger.LogWarning(exception, "Uploading {BatchSize} security audit events failed and will be retried.", events?.Count);
                 break;
             case LoggingFailureKind.Permanent:
@@ -47,9 +50,19 @@ public sealed class SecurityAuditSink(
         }
     }
 
+    // Serilog disposes the sink after its last upload, but does not report a batch that was still waiting for a retry.
+    public void Dispose()
+    {
+        if (_eventsAwaitingRetry > 0)
+        {
+            OnBatchDropped(_eventsAwaitingRetry, null);
+        }
+    }
+
     private void OnBatchDropped(int count, Exception? exception)
     {
         _lastUploadFailed = true;
+        _eventsAwaitingRetry = 0;
         logger.LogError(exception, "Dropped {BatchSize} security audit events that could not be uploaded.", count);
     }
 

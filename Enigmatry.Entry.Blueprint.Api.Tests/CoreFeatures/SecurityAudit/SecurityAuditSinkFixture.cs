@@ -6,6 +6,7 @@ using Enigmatry.Entry.Blueprint.Infrastructure.Api.Logging.SecurityAudit;
 using FakeItEasy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Serilog.Core;
 using Serilog.Events;
@@ -28,23 +29,24 @@ public class SecurityAuditSinkFixture
         _uploader = A.Fake<IAuditEventUploader>();
         A.CallTo(() => _uploader.UploadAsync(A<IReadOnlyCollection<AuditEvent>>._, A<CancellationToken>._))
             .Invokes((IReadOnlyCollection<AuditEvent> events, CancellationToken _) => _uploaded.AddRange(events));
-        _sink = new SecurityAuditSink(new AuditEventMapper(), _uploader, NullLogger<SecurityAuditSink>.Instance);
+        _sink = CreateSink(NullLogger<SecurityAuditSink>.Instance);
     }
 
+    [TearDown]
+    public void TearDown() => _sink.Dispose();
+
     [Test]
-    public void LoggedEventIsUploadedOnDisposeWithTheUserOfTheRequest()
+    public async Task LoggedEventIsUploadedOnDisposeWithTheUserOfTheRequest()
     {
         var httpContextAccessor = new HttpContextAccessor();
-        var settings = new SecurityAuditLoggerSettings(new SecurityAuditEnricher(httpContextAccessor), _sink);
-        using (var serilogLogger = new SecuritySerilogLogger(new ConfigurationBuilder().Build(), settings))
+        using (var serilogLogger = CreateSerilogLogger(_sink, httpContextAccessor))
         {
             httpContextAccessor.HttpContext = CreateHttpContext("user-1", "10.0.0.1");
             new SecurityLogger<SecurityAuditSinkFixture>(serilogLogger).LogSecurityWarning("Access denied.");
             httpContextAccessor.HttpContext = null;
         }
 
-        var auditEvent = _uploaded.ShouldHaveSingleItem();
-        (auditEvent.ActorId, auditEvent.ActorType, auditEvent.SourceIp).ShouldBe(("user-1", AuditActorTypes.User, "10.0.0.1"));
+        await Verify(_uploaded);
     }
 
     [TestCase(503)]
@@ -52,7 +54,7 @@ public class SecurityAuditSinkFixture
     [TestCase(403)]
     public async Task TransientFailureIsRethrownSoThatSerilogRetriesTheBatch(int status)
     {
-        ArrangeUploadFailure(status);
+        _ = ArrangeUploadFailure(status);
 
         await Should.ThrowAsync<RequestFailedException>(() => _sink.EmitBatchAsync([CreateLogEvent()]));
     }
@@ -60,7 +62,7 @@ public class SecurityAuditSinkFixture
     [Test]
     public async Task RejectedBatchIsReportedAsFailedInsteadOfRetried()
     {
-        ArrangeUploadFailure(400);
+        _ = ArrangeUploadFailure(400);
 
         await _sink.EmitBatchAsync([CreateLogEvent(), CreateLogEvent()]);
 
@@ -90,9 +92,40 @@ public class SecurityAuditSinkFixture
         _uploaded.Select(e => e.EventId).Distinct().ShouldHaveSingleItem();
     }
 
-    private void ArrangeUploadFailure(int status) =>
+    [Test]
+    public async Task BatchWaitingForARetryIsReportedAsLostOnShutdown()
+    {
+        var uploadStarted = ArrangeUploadFailure(503);
+        var applicationLogger = A.Fake<ILogger<SecurityAuditSink>>();
+        using var sink = CreateSink(applicationLogger);
+
+        using (var serilogLogger = CreateSerilogLogger(sink, new HttpContextAccessor()))
+        {
+            new SecurityLogger<SecurityAuditSinkFixture>(serilogLogger).LogSecurityWarning("Access denied.");
+            await uploadStarted.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+
+        ShouldHaveLoggedOneError(applicationLogger);
+    }
+
+    private SecurityAuditSink CreateSink(ILogger<SecurityAuditSink> logger) => new(new AuditEventMapper(), _uploader, logger);
+
+    private Task ArrangeUploadFailure(int status)
+    {
+        var uploadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         A.CallTo(() => _uploader.UploadAsync(A<IReadOnlyCollection<AuditEvent>>._, A<CancellationToken>._))
+            .Invokes(() => uploadStarted.TrySetResult())
             .Throws(new RequestFailedException(status, "Upload failed."));
+        return uploadStarted.Task;
+    }
+
+    private static void ShouldHaveLoggedOneError(ILogger<SecurityAuditSink> logger) =>
+        A.CallTo(logger)
+            .Where(call => call.Method.Name == "Log" && call.GetArgument<LogLevel>(0) == LogLevel.Error)
+            .MustHaveHappenedOnceExactly();
+
+    private static SecuritySerilogLogger CreateSerilogLogger(SecurityAuditSink sink, IHttpContextAccessor httpContextAccessor) =>
+        new(new ConfigurationBuilder().Build(), new SecurityAuditLoggerSettings(new SecurityAuditEnricher(httpContextAccessor), sink));
 
     private static LogEvent CreateLogEvent() =>
         new(DateTimeOffset.UnixEpoch, LogEventLevel.Warning, null, new MessageTemplateParser().Parse("Access denied."), []);
@@ -100,6 +133,7 @@ public class SecurityAuditSinkFixture
     private static DefaultHttpContext CreateHttpContext(string userId, string ipAddress) =>
         new()
         {
+            TraceIdentifier = "trace-1",
             User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId)], "test")),
             Connection = { RemoteIpAddress = IPAddress.Parse(ipAddress) }
         };

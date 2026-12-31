@@ -1,0 +1,21 @@
+﻿[
+  {
+    TimeGenerated: DateTimeOffset_1,
+    EventId: Guid_1,
+    EventType: Authentication,
+    Action: SecurityLoggingJwtBearerEvents,
+    Outcome: Success,
+    ActorId: user-1,
+    ActorType: User,
+    UserAgent: ,
+    CorrelationId: trace-1,
+    AppInstance: {Scrubbed},
+    Details: {
+      Level: Debug,
+      MessageTemplate: Token validated for {UserName} from {RemoteIpAddress}.,
+      RemoteIpAddress: null,
+      SourceContext: Enigmatry.Entry.Blueprint.Infrastructure.Api.Security.SecurityLoggingJwtBearerEvents,
+      UserName: null
+    }
+  }
+]
