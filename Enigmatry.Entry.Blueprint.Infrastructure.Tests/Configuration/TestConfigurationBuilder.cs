@@ -41,6 +41,7 @@ public class TestConfigurationBuilder
             { "App:AzureAd:SignUpSignInPolicyId", "B2C_1_sign_in" },
             { "HealthChecks:RequiredToken", "test" },
             { "KeyVault:Enabled", "false" },
+            { "SecurityAudit:Enabled", "false" },
             { "SpaContentSecurityPolicyValue", "default-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'nonce-**PLACEHOLDER_NONCE_SERVER**'; style-src 'self' 'nonce-**PLACEHOLDER_NONCE_SERVER**'; img-src 'self' data:; connect-src 'self'" }
         };
 

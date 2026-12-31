@@ -1,0 +1,17 @@
+﻿{
+  TimeGenerated: DateTimeOffset_1,
+  EventId: Guid_1,
+  EventType: Authorization,
+  Action: SecurityLoggingAuthorizationMiddlewareResultHandler,
+  Outcome: Failure,
+  AppInstance: {Scrubbed},
+  Details: {
+    ExceptionMessage: Token expired.,
+    ExceptionType: System.InvalidOperationException,
+    Level: Warning,
+    MessageTemplate: User {UserId} was denied access to {Path}.,
+    Path: /api/users,
+    SourceContext: Enigmatry.Entry.Blueprint.Infrastructure.Authorization.SecurityLoggingAuthorizationMiddlewareResultHandler,
+    UserId: 42
+  }
+}

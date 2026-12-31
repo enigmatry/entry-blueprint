@@ -1,0 +1,16 @@
+﻿{
+  TimeGenerated: DateTimeOffset_1,
+  EventId: Guid_1,
+  EventType: DataChange,
+  Action: ProductCreated,
+  Outcome: Success,
+  AppInstance: {Scrubbed},
+  Details: {
+    EventName: ProductCreated,
+    Level: Information,
+    MessageTemplate: Event name: {EventName}, Payload: {@Payload}, initiated by user: {UserId},
+    Payload: { Name: "Book" },
+    SourceContext: Enigmatry.Entry.Blueprint.ApplicationServices.Auditing.AuditableDomainEventNotificationHandler`1[[Enigmatry.Entry.Blueprint.Domain.Products.DomainEvents.ProductCreatedDomainEvent, Enigmatry.Entry.Blueprint.Domain, Version={Version}, Culture=neutral, PublicKeyToken=null]],
+    UserId: 42
+  }
+}

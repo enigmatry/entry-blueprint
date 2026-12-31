@@ -1,0 +1,20 @@
+﻿[
+  {
+    TimeGenerated: DateTimeOffset_1,
+    EventId: Guid_1,
+    EventType: Security,
+    Action: SecurityAuditSinkFixture,
+    Outcome: Failure,
+    ActorId: user-1,
+    ActorType: User,
+    SourceIp: 10.0.0.1,
+    UserAgent: ,
+    CorrelationId: trace-1,
+    AppInstance: {Scrubbed},
+    Details: {
+      Level: Warning,
+      MessageTemplate: Access denied.,
+      SourceContext: Enigmatry.Entry.Blueprint.Api.Tests.CoreFeatures.SecurityAudit.SecurityAuditSinkFixture
+    }
+  }
+]
